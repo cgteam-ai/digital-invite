@@ -47,6 +47,28 @@ public class Invitation
     /// </summary>
     public string SeatingToken { get; set; } = string.Empty;
 
+    // ── Interactive seating map ──────────────────────────────
+    // A picture of the venue's real table layout with a marker on each table, so a guest who
+    // looks up their name sees where their table is. Real columns like the seating fields above,
+    // so the couple's section save can never overwrite them.
+
+    /// <summary>Whether guests see the map. Has no effect without an image.</summary>
+    public bool SeatingMapEnabled { get; set; }
+
+    /// <summary>
+    /// The venue plan: one of this invitation's own uploads, made through the normal media
+    /// endpoint (so it is validated and re-encoded like every other image). Null when none.
+    /// </summary>
+    public Guid? SeatingMapMediaId { get; set; }
+
+    /// <summary>
+    /// JSON array of table markers, <c>[{"table":12,"x":0.43,"y":0.38}, …]</c>. x and y are
+    /// fractions (0–1) of the image's width and height, so a marker stays on its table at any
+    /// display size. Tables are the same numbers 1..<see cref="TableCount"/> that seat
+    /// assignments use: one marker per table, and no separate table records.
+    /// </summary>
+    public string SeatingMapMarkers { get; set; } = "[]";
+
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public DateTime? PublishedAt { get; set; }

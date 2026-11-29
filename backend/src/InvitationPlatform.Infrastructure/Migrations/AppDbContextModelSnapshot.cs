@@ -520,6 +520,23 @@ namespace InvitationPlatform.Infrastructure.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("seating_enabled");
 
+                    b.Property<bool>("SeatingMapEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("seating_map_enabled");
+
+                    b.Property<string>("SeatingMapMarkers")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("seating_map_markers")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<Guid?>("SeatingMapMediaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seating_map_media_id");
+
                     b.Property<string>("SeatingToken")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -571,6 +588,8 @@ namespace InvitationPlatform.Infrastructure.Migrations
 
                     b.HasIndex("PublicToken")
                         .IsUnique();
+
+                    b.HasIndex("SeatingMapMediaId");
 
                     b.HasIndex("SeatingToken")
                         .IsUnique()
@@ -1145,6 +1164,11 @@ namespace InvitationPlatform.Infrastructure.Migrations
                         .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("InvitationPlatform.Domain.Entities.UserMedia", null)
+                        .WithMany()
+                        .HasForeignKey("SeatingMapMediaId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("InvitationPlatform.Domain.Entities.Template", "Template")
                         .WithMany("Invitations")

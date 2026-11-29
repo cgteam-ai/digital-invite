@@ -235,6 +235,56 @@
   .seat-table-card li { font-size: .78rem; padding: .16rem 0; color: var(--text); }
   .seat-table-card .cap { font-size: .66rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; }
 
+  /* ── Venue seating map ─────────────────────────────────────────────────
+     The couple uploads the venue's table plan and taps each table on it. Markers are placed in
+     percentages of the picture, so they sit on the same table at any size. */
+  .map-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 1.2rem; margin-bottom: 1.6rem; }
+  .map-head { display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+  .map-head p { font-size: .78rem; color: var(--muted); line-height: 1.6; max-width: 560px; }
+  .map-switch { display: flex; align-items: center; gap: .55rem; font-size: .78rem; color: var(--text); cursor: pointer; user-select: none; }
+  .map-switch input { width: 16px; height: 16px; accent-color: var(--gold); cursor: pointer; }
+  .map-switch.off { opacity: .45; cursor: not-allowed; }
+  .map-actions { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: 1rem 0; }
+  .map-actions .spacer { flex: 1; }
+  .map-status { font-size: .72rem; color: var(--muted); }
+  .map-status.dirty { color: var(--warn); }
+  #tab-seating .map-actions .btn-view:disabled { opacity: .4; cursor: default; }
+  .map-empty { border: 1px dashed var(--border-strong); border-radius: 8px; padding: 2.4rem 1rem; text-align: center;
+               color: var(--muted); font-size: .82rem; cursor: pointer; transition: border-color .2s, color .2s; }
+  .map-empty:hover, .map-empty.drag { border-color: var(--gold); color: var(--gold-light); }
+  .map-empty strong { display: block; color: var(--gold-light); font-weight: 400; font-size: .95rem; margin-bottom: .3rem; }
+  .map-stage { position: relative; border-radius: 6px; overflow: hidden; background: #fff; line-height: 0;
+               border: 1px solid var(--border); touch-action: manipulation; }
+  .map-frame { position: relative; cursor: crosshair; }
+  .map-frame img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
+  .map-hintbar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 3;
+                 background: rgba(14,12,11,.86); color: var(--gold-light); font-size: .74rem; line-height: 1.4;
+                 padding: .45rem .9rem; border-radius: 99px; pointer-events: none; white-space: nowrap; }
+  /* Sized with the plan (--pin, set by mapSizePins): 28px on a large screen, down to 18px on a
+     phone, so a marker never covers the tables beside it. */
+  .map-pin { position: absolute; z-index: 2; --p: var(--pin, 28px); width: var(--p); height: var(--p);
+             margin: calc(var(--p) / -2) 0 0 calc(var(--p) / -2); border-radius: 50%;
+             background: var(--gold); color: #1a1410; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.45);
+             font: 600 calc(var(--p) * .4)/calc(var(--p) - 4px) 'Jost', sans-serif; text-align: center; cursor: grab; touch-action: none;
+             user-select: none; transition: transform .12s; }
+  .map-pin:hover { transform: scale(1.12); }
+  .map-pin.dragging { cursor: grabbing; transform: scale(1.2); box-shadow: 0 6px 16px rgba(0,0,0,.5); }
+  .map-pin.sel { background: #e04b4b; color: #fff; }
+  .map-pop { position: absolute; z-index: 4; width: 220px; background: var(--panel); border: 1px solid var(--border-strong);
+             border-radius: 8px; padding: .8rem; box-shadow: 0 10px 30px rgba(0,0,0,.5); line-height: 1.4; }
+  .map-pop h5 { font-size: .62rem; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); font-weight: 500; margin-bottom: .5rem; }
+  .map-pop .row { display: flex; gap: .4rem; margin-top: .6rem; flex-wrap: wrap; }
+  .map-pop select { width: 100%; }
+  .map-pop .btn-sm.primary { background: var(--gold); color: #1a1410; border-color: var(--gold); }
+  .map-legend { margin-top: 1rem; }
+  .map-legend .cap { font-size: .62rem; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); margin-bottom: .5rem; }
+  .map-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .map-chip { min-width: 34px; padding: .28rem .5rem; border-radius: 99px; font: .72rem 'Jost', sans-serif; cursor: pointer;
+              background: transparent; color: var(--muted); border: 1px dashed var(--border-strong); }
+  .map-chip:hover { color: var(--gold); border-color: var(--gold); }
+  .map-chip.placed { background: rgba(201,169,110,.16); color: var(--gold-light); border: 1px solid var(--border-strong); }
+  .map-chip.armed { background: var(--gold); color: #1a1410; border-color: var(--gold); }
+
   /* ── Phone layout ──────────────────────────────────────────────────────
      A seven-column guest table cannot fit a phone, and sideways-scrolling a table to reach the
      actions is miserable. Below 760px each ROW becomes a card and each CELL becomes a labelled
@@ -552,6 +602,51 @@
             Anyone holding this link can see the seating plan. Regenerating breaks every printed
             copy of the old code.
           </p>
+        </div>
+      </div>
+
+      <!-- Venue seating map: the real table plan, with each table marked, so a guest who scans the
+           code sees their table glowing on it. -->
+      <div class="section-header" style="margin-top:2.2rem;">
+        <h3>Venue seating map</h3>
+        <div class="seat-progress" id="mapProgress"></div>
+      </div>
+      <div class="map-card">
+        <div class="map-head">
+          <p>
+            Upload a picture of your venue's table plan, then tap each table on it to mark its
+            number. Guests who scan the code see their own table glowing on the plan.
+          </p>
+          <label class="map-switch" id="mapSwitch">
+            <input type="checkbox" id="mapEnabled" onchange="mapSetDirty()">
+            <span>Show the map to guests</span>
+          </label>
+        </div>
+
+        <div class="map-actions">
+          <input type="file" id="mapFile" accept="image/jpeg,image/png,image/webp" hidden onchange="mapPickFile(this.files[0]); this.value='';">
+          <button class="btn-sm" id="mapUploadBtn" onclick="document.getElementById('mapFile').click()">Upload plan</button>
+          <button class="btn-sm danger hidden" id="mapRemoveBtn" onclick="mapRemoveImage()">Remove plan</button>
+          <span class="spacer"></span>
+          <span class="map-status" id="mapStatus"></span>
+          <button class="btn-view" id="mapSaveBtn" onclick="mapSave()" disabled>Save map</button>
+        </div>
+
+        <div class="map-empty" id="mapEmpty" onclick="document.getElementById('mapFile').click()">
+          <strong>Upload your venue's table plan</strong>
+          JPG, PNG or WebP, up to 8&nbsp;MB. You can also drop the file here.
+        </div>
+
+        <div class="map-stage hidden" id="mapStage">
+          <div class="map-frame" id="mapFrame">
+            <img id="mapImg" alt="Venue table plan" draggable="false">
+          </div>
+          <div class="map-hintbar hidden" id="mapHint"></div>
+        </div>
+
+        <div class="map-legend hidden" id="mapLegend">
+          <div class="cap">Tables: tap one, then tap its place on the plan</div>
+          <div class="map-chips" id="mapChips"></div>
         </div>
       </div>
 
@@ -1557,6 +1652,7 @@ async function loadSeating() {
   renderTableFilterOptions();
   renderSeatingTables();
   renderSeatWarning();
+  mapLoadFromPlan();
 }
 
 function seatingUrl() {
@@ -1740,6 +1836,332 @@ function afterSeatChange() {
   renderSeatingTables();
   renderSeatWarning();
 }
+
+// ── Venue seating map ────────────────────────────────────────────
+// The couple's copy of the map while they edit it. Nothing reaches guests until Save: an upload
+// only stores the picture, and the map points at it once saved.
+const MAP_MAX_BYTES = 8 * 1024 * 1024;
+const MAP_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+let mapState = null;        // { enabled, mediaId, imageUrl, markers: [{table, x, y}] }
+let mapDirty = false;
+let mapArmed = null;        // table number waiting to be placed with the next tap on the plan
+let mapPopEl = null;
+
+/** Called whenever the seating plan is (re)loaded. Keeps unsaved edits instead of wiping them. */
+function mapLoadFromPlan() {
+  const m = seatPlan.map || { enabled: false, mediaId: null, imageUrl: null, markers: [] };
+  if (!mapDirty || !mapState) {
+    mapState = { enabled: !!m.enabled, mediaId: m.mediaId, imageUrl: m.imageUrl,
+                 markers: (m.markers || []).map(x => ({ table: x.table, x: x.x, y: x.y })) };
+  } else {
+    // A lowered table count removes tables: drop their markers here too.
+    mapState.markers = mapState.markers.filter(x => x.table <= seatPlan.tableCount);
+  }
+  mapRender();
+}
+
+function mapSetDirty() {
+  mapDirty = true;
+  mapState.enabled = document.getElementById('mapEnabled').checked;
+  mapRenderStatus();
+}
+
+function mapRender() {
+  const hasImg = !!(mapState && mapState.imageUrl);
+  document.getElementById('mapEmpty').classList.toggle('hidden', hasImg);
+  document.getElementById('mapStage').classList.toggle('hidden', !hasImg);
+  document.getElementById('mapLegend').classList.toggle('hidden', !hasImg);
+  document.getElementById('mapRemoveBtn').classList.toggle('hidden', !hasImg);
+  document.getElementById('mapUploadBtn').textContent = hasImg ? 'Replace plan' : 'Upload plan';
+
+  const sw = document.getElementById('mapEnabled');
+  sw.disabled = !hasImg;
+  sw.checked = hasImg && mapState.enabled;
+  document.getElementById('mapSwitch').classList.toggle('off', !hasImg);
+  document.getElementById('mapSwitch').title = hasImg ? '' : 'Upload the plan first';
+
+  const img = document.getElementById('mapImg');
+  if (hasImg) {
+    const src = API_BASE + mapState.imageUrl;
+    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+  }
+  mapRenderPins();
+  mapRenderChips();
+  mapRenderStatus();
+}
+
+/** Marker size follows the plan's width on screen (about 4% of it, between 18 and 28px). */
+function mapSizePins() {
+  const frame = document.getElementById('mapFrame');
+  const w = frame.clientWidth;
+  if (w) frame.style.setProperty('--pin', Math.round(Math.max(18, Math.min(28, w * 0.042))) + 'px');
+}
+
+function mapRenderPins() {
+  const frame = document.getElementById('mapFrame');
+  mapSizePins();
+  frame.querySelectorAll('.map-pin').forEach(p => p.remove());
+  for (const m of mapState.markers) {
+    const pin = document.createElement('div');
+    pin.className = 'map-pin';
+    pin.textContent = m.table;
+    pin.style.left = (m.x * 100) + '%';
+    pin.style.top = (m.y * 100) + '%';
+    pin.dataset.table = m.table;
+    pin.title = 'Table ' + m.table + ': drag to move, tap to change';
+    pin.addEventListener('pointerdown', mapPinDown);
+    frame.appendChild(pin);
+  }
+}
+
+function mapRenderChips() {
+  const placed = new Set(mapState.markers.map(m => m.table));
+  let html = '';
+  for (let t = 1; t <= seatPlan.tableCount; t++) {
+    const cls = 'map-chip' + (placed.has(t) ? ' placed' : '') + (mapArmed === t ? ' armed' : '');
+    html += '<button type="button" class="' + cls + '" onclick="mapArm(' + t + ')" title="'
+      + (placed.has(t) ? 'Table ' + t + ' is placed. Tap, then tap the plan to move it.' : 'Tap, then tap its place on the plan')
+      + '">' + t + '</button>';
+  }
+  document.getElementById('mapChips').innerHTML = html
+    || '<span class="seat-hint" style="margin:0;">Set the number of tables above first.</span>';
+
+  const n = seatPlan.tableCount;
+  document.getElementById('mapProgress').innerHTML = (mapState.imageUrl && n)
+    ? '<strong>' + placed.size + '</strong> of ' + n + ' tables placed' : '';
+
+  const hint = document.getElementById('mapHint');
+  hint.classList.toggle('hidden', !mapArmed);
+  if (mapArmed) hint.textContent = 'Tap where Table ' + mapArmed + ' is on the plan';
+}
+
+function mapRenderStatus() {
+  const st = document.getElementById('mapStatus');
+  st.textContent = mapDirty ? 'Unsaved changes' : (mapState.imageUrl ? (mapState.enabled ? 'Saved · guests see the map' : 'Saved · hidden from guests') : '');
+  st.classList.toggle('dirty', mapDirty);
+  document.getElementById('mapSaveBtn').disabled = !mapDirty;
+}
+
+/** Tap a table number, then tap the plan to place (or move) it. Tap it again to cancel. */
+function mapArm(table) {
+  mapClosePop();
+  mapArmed = mapArmed === table ? null : table;
+  mapRenderChips();
+}
+
+function mapNextUnplaced(exclude) {
+  const placed = new Set(mapState.markers.map(m => m.table));
+  for (let t = 1; t <= seatPlan.tableCount; t++) if (!placed.has(t) && t !== exclude) return t;
+  return null;
+}
+
+/** Position of a pointer as fractions of the picture, clamped onto it. */
+function mapFraction(e) {
+  const r = document.getElementById('mapFrame').getBoundingClientRect();
+  return {
+    x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
+    y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))
+  };
+}
+
+function mapPlace(table, x, y) {
+  mapState.markers = mapState.markers.filter(m => m.table !== table);
+  mapState.markers.push({ table, x, y });
+  mapDirty = true;
+  mapRenderPins();
+  mapRenderChips();
+  mapRenderStatus();
+}
+
+// A tap on the plan itself: place the armed table, or ask which table is there.
+function mapFrameClick(e) {
+  if (e.target.closest('.map-pin') || e.target.closest('.map-pop')) return;
+  if (!seatPlan.tableCount) { toast('Set the number of tables above first', 'err'); return; }
+  const { x, y } = mapFraction(e);
+  if (mapArmed) {
+    const t = mapArmed;
+    mapArmed = null;
+    mapPlace(t, x, y);
+    return;
+  }
+  mapOpenPop(x, y, null);
+}
+
+// ── Pins: drag to move, tap to change or remove ──
+function mapPinDown(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  mapClosePop();
+  const pin = e.currentTarget;
+  const table = parseInt(pin.dataset.table, 10);
+  const startX = e.clientX, startY = e.clientY;
+  let moved = false;
+  try { pin.setPointerCapture(e.pointerId); } catch { /* keep the drag even if capture is refused */ }
+  pin.classList.add('dragging');
+
+  const move = ev => {
+    if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return;
+    moved = true;
+    const { x, y } = mapFraction(ev);
+    pin.style.left = (x * 100) + '%';
+    pin.style.top = (y * 100) + '%';
+  };
+  const up = ev => {
+    pin.removeEventListener('pointermove', move);
+    pin.removeEventListener('pointerup', up);
+    pin.removeEventListener('pointercancel', up);
+    pin.classList.remove('dragging');
+    if (moved) {
+      const { x, y } = mapFraction(ev);
+      mapPlace(table, x, y);
+    } else {
+      const m = mapState.markers.find(k => k.table === table);
+      mapOpenPop(m.x, m.y, table);
+    }
+  };
+  pin.addEventListener('pointermove', move);
+  pin.addEventListener('pointerup', up);
+  pin.addEventListener('pointercancel', up);
+}
+
+/** The small "which table is this?" chooser, beside the tapped spot. */
+function mapOpenPop(x, y, editing) {
+  mapClosePop();
+  const stage = document.getElementById('mapStage');
+  const placed = new Set(mapState.markers.map(m => m.table));
+  const suggest = editing || mapNextUnplaced();
+  let opts = '';
+  for (let t = 1; t <= seatPlan.tableCount; t++) {
+    const note = placed.has(t) && t !== editing ? ' (placed, will move)' : '';
+    opts += '<option value="' + t + '"' + (t === suggest ? ' selected' : '') + '>Table ' + t + note + '</option>';
+  }
+  const pop = document.createElement('div');
+  pop.className = 'map-pop';
+  pop.innerHTML = '<h5>' + (editing ? 'Table ' + editing : 'Which table is this?') + '</h5>'
+    + '<select class="seat-select" id="mapPopSel">' + opts + '</select>'
+    + '<div class="row">'
+    + '<button class="btn-sm primary" type="button" id="mapPopOk">' + (editing ? 'Change' : 'Place') + '</button>'
+    + (editing ? '<button class="btn-sm danger" type="button" id="mapPopDel">Remove</button>' : '')
+    + '<button class="btn-sm" type="button" id="mapPopCancel">Cancel</button></div>';
+  stage.appendChild(pop);
+
+  // Beside the spot, kept inside the plan.
+  const sw = stage.clientWidth, sh = stage.clientHeight;
+  const px = x * sw, py = y * sh;
+  const left = Math.min(Math.max(8, px + 18), sw - pop.offsetWidth - 8);
+  const top = Math.min(Math.max(8, py - 20), Math.max(8, sh - pop.offsetHeight - 8));
+  pop.style.left = (px + 18 + pop.offsetWidth > sw - 8 ? Math.max(8, px - pop.offsetWidth - 18) : left) + 'px';
+  pop.style.top = top + 'px';
+  mapPopEl = pop;
+
+  pop.querySelector('#mapPopOk').onclick = () => {
+    const t = parseInt(pop.querySelector('#mapPopSel').value, 10);
+    if (editing && t !== editing) mapState.markers = mapState.markers.filter(m => m.table !== editing);
+    mapClosePop();
+    mapPlace(t, x, y);
+  };
+  pop.querySelector('#mapPopCancel').onclick = mapClosePop;
+  const del = pop.querySelector('#mapPopDel');
+  if (del) del.onclick = () => {
+    mapState.markers = mapState.markers.filter(m => m.table !== editing);
+    mapDirty = true;
+    mapClosePop();
+    mapRenderPins(); mapRenderChips(); mapRenderStatus();
+  };
+  pop.querySelector('#mapPopSel').focus();
+}
+
+function mapClosePop() {
+  if (mapPopEl) { mapPopEl.remove(); mapPopEl = null; }
+}
+
+// ── Upload, replace and remove the plan ──
+async function mapPickFile(file) {
+  if (!file) return;
+  if (!MAP_TYPES.includes(file.type)) { toast('Please choose a JPG, PNG or WebP image', 'err'); return; }
+  if (file.size > MAP_MAX_BYTES) { toast('That image is larger than 8 MB', 'err'); return; }
+  if (mapState.imageUrl && mapState.markers.length
+      && !confirm('Replace the plan?\n\nThe table markers stay where they are, so check each one sits on its table in the new picture before saving.')) return;
+  // Markers can outlive their picture (deleted from Media), so ask before reusing them on a new one.
+  const dropOld = !mapState.imageUrl && mapState.markers.length > 0
+      && !confirm('Keep the ' + mapState.markers.length + ' table position(s) from your earlier plan?\n\nOK keeps them (check each one in the new picture). Cancel starts with no tables placed.');
+
+  const btn = document.getElementById('mapUploadBtn');
+  btn.disabled = true;
+  btn.textContent = 'Uploading…';
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+    const token = sessionStorage.getItem(TOKEN_KEY);
+    const res = await fetch(API_BASE + '/api/client/media', {
+      method: 'POST',
+      headers: token ? { 'Authorization': 'Bearer ' + token } : {},
+      body: fd
+    });
+    if (res.status === 401) { doLogout(); throw new Error('Session expired. Please sign in again.'); }
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error((data && data.error) || 'Upload failed (HTTP ' + res.status + ')');
+    // A preview only: guests keep seeing the saved plan (or none) until Save.
+    mapState.mediaId = data.id;
+    mapState.imageUrl = data.url;
+    if (dropOld) { mapState.markers = []; mapArmed = null; }
+    mapDirty = true;
+    toast('Plan uploaded - place your tables, then Save', 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    mapRender();
+  }
+}
+
+function mapRemoveImage() {
+  if (!confirm('Remove the plan and all its table markers?\n\nGuests will see just their table number again once you save.')) return;
+  mapClosePop();
+  mapArmed = null;
+  mapState = { enabled: false, mediaId: null, imageUrl: null, markers: [] };
+  mapDirty = true;
+  mapRender();
+}
+
+async function mapSave() {
+  const btn = document.getElementById('mapSaveBtn');
+  btn.disabled = true;
+  try {
+    const saved = await api('PUT', '/api/client/seating/map', {
+      enabled: !!(mapState.imageUrl && mapState.enabled),
+      mediaId: mapState.mediaId,
+      markers: mapState.markers
+    });
+    seatPlan.map = saved;
+    mapDirty = false;
+    mapState = null;
+    mapLoadFromPlan();
+    const missing = seatPlan.tableCount - saved.markers.length;
+    toast(saved.enabled && missing > 0
+      ? 'Saved - ' + missing + (missing === 1 ? ' table is' : ' tables are') + ' not on the map yet'
+      : 'Map saved', saved.enabled && missing > 0 ? 'err' : 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+    btn.disabled = false;
+  }
+}
+
+// Clicks on the plan, Escape to cancel, and dropping a file on the empty box.
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('mapFrame').addEventListener('click', mapFrameClick);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { mapClosePop(); if (mapArmed) { mapArmed = null; mapRenderChips(); } }
+  });
+  const drop = document.getElementById('mapEmpty');
+  ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+  drop.addEventListener('drop', e => mapPickFile(e.dataTransfer.files[0]));
+  window.addEventListener('beforeunload', e => { if (mapDirty) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('resize', mapSizePins);
+  // The plan's width is only known once the picture has loaded.
+  document.getElementById('mapImg').addEventListener('load', mapSizePins);
+});
 
 async function saveTableCount() {
   const count = parseInt(document.getElementById('seatTableCount').value, 10);

@@ -30,6 +30,12 @@ public class InvitationConfiguration : IEntityTypeConfiguration<Invitation>
         // lazily the first time the couple opens the seating tab.
         b.Property(e => e.SeatingToken).HasColumnName("seating_token").HasMaxLength(128)
          .IsRequired().HasDefaultValue("");
+        // Interactive seating map. The defaults leave every existing invitation exactly as it
+        // was: map off, no image, no markers.
+        b.Property(e => e.SeatingMapEnabled).HasColumnName("seating_map_enabled").HasDefaultValue(false);
+        b.Property(e => e.SeatingMapMediaId).HasColumnName("seating_map_media_id");
+        b.Property(e => e.SeatingMapMarkers).HasColumnName("seating_map_markers")
+         .HasColumnType("jsonb").IsRequired().HasDefaultValueSql("'[]'::jsonb");
         b.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         b.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
         b.Property(e => e.PublishedAt).HasColumnName("published_at");
@@ -52,6 +58,13 @@ public class InvitationConfiguration : IEntityTypeConfiguration<Invitation>
         b.HasOne(e => e.Template)
          .WithMany(t => t.Invitations)
          .HasForeignKey(e => e.TemplateId)
+         .OnDelete(DeleteBehavior.SetNull);
+
+        // The seating plan image. Deleting that upload clears the reference (guests then simply
+        // get the plain table number again) instead of failing the delete.
+        b.HasOne<UserMedia>()
+         .WithMany()
+         .HasForeignKey(e => e.SeatingMapMediaId)
          .OnDelete(DeleteBehavior.SetNull);
     }
 }

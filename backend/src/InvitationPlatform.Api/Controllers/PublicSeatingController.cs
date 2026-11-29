@@ -1,5 +1,6 @@
 using InvitationPlatform.Api.Auth;
 using InvitationPlatform.Api.Dtos;
+using InvitationPlatform.Api.Services;
 using InvitationPlatform.Domain.Entities;
 using InvitationPlatform.Domain.Enums;
 using InvitationPlatform.Infrastructure.Data;
@@ -55,7 +56,11 @@ public class PublicSeatingController(AppDbContext db) : ControllerBase
                  && i.Status == InvitationStatus.Published, ct);
     }
 
-    /// <summary>Event name and table count, so the page can render before any search.</summary>
+    /// <summary>
+    /// Event name and table count, so the page can render before any search, plus the venue map
+    /// when the couple has set one up (null otherwise, and the page behaves exactly as before).
+    /// The map holds no guest data: just the picture and where each table is on it.
+    /// </summary>
     [HttpGet("{token}")]
     public async Task<IActionResult> GetInfo(string token, CancellationToken ct)
     {
@@ -64,7 +69,11 @@ public class PublicSeatingController(AppDbContext db) : ControllerBase
         // would let someone probe which tokens exist.
         if (inv is null) return NotFound(new { error = "This seating link is not valid." });
 
-        return Ok(new { title = inv.Title, eventDate = inv.EventDate, tableCount = inv.TableCount });
+        return Ok(new
+        {
+            title = inv.Title, eventDate = inv.EventDate, tableCount = inv.TableCount,
+            map = await SeatingMap.ForGuestAsync(db, inv, ct)
+        });
     }
 
     /// <summary>Name search. Returns each matching person and the table they are seated at.</summary>

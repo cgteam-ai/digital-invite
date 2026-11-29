@@ -346,9 +346,30 @@ public record SeatingPlanDto(
     // Accepted RSVPs with no guest-list row behind them (someone replied through the generic
     // link). They cannot be seated, because a seat hangs off a Guest, so the UI surfaces the
     // count and offers to add them to the list.
-    int UnlistedRsvpCount);
+    int UnlistedRsvpCount,
+    // The interactive venue map, for the couple to set up. Null when seating is off.
+    SeatingMapDto? Map = null);
 
 public record UpdateSeatingSettingsRequest(int TableCount);
+
+// ── Interactive seating map ────────────────────────────────
+// A picture of the venue's real table layout with one marker per table. X and Y are fractions
+// (0–1) of the image's width and height, so a marker lands on its table at any display size.
+public record SeatingMarkerDto(int Table, double X, double Y);
+
+/// <summary>The map as the couple edits it: the switch, the image and every marker.</summary>
+public record SeatingMapDto(
+    bool Enabled, Guid? MediaId, string? ImageUrl, int? Width, int? Height,
+    List<SeatingMarkerDto> Markers);
+
+/// <summary>Saves the whole map at once: switch, image (null removes it) and the full marker list.</summary>
+public record UpdateSeatingMapRequest(bool Enabled, Guid? MediaId, List<SeatingMarkerDto>? Markers);
+
+/// <summary>
+/// The map as a guest receives it, only when it is on and has an image. No guest data: just the
+/// picture and where each table is on it.
+/// </summary>
+public record PublicSeatingMapDto(string ImageUrl, int? Width, int? Height, List<SeatingMarkerDto> Markers);
 
 public record SeatAssignment(int SeatIndex, string? Label, int? TableNumber);
 public record UpdateGuestSeatsRequest(List<SeatAssignment> Seats);

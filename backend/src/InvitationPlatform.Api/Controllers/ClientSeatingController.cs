@@ -77,7 +77,8 @@ public class ClientSeatingController(AppDbContext db) : ControllerBase
                  && (r.GuestId == null || !guestIds.Contains(r.GuestId.Value)), ct);
 
         return Ok(new SeatingPlanDto(
-            true, inv.TableCount, inv.SeatingToken, rows, totalSeats, seated, unlisted));
+            true, inv.TableCount, inv.SeatingToken, rows, totalSeats, seated, unlisted,
+            await SeatingMap.ForOwnerAsync(db, inv, ct)));
     }
 
     // ── Table count ──────────────────────────────────────────
@@ -108,11 +109,53 @@ public class ClientSeatingController(AppDbContext db) : ControllerBase
             seat.UpdatedAt = DateTime.UtcNow;
         }
 
+        // Tables that no longer exist come off the venue map too, in the same save.
+        var unmapped = SeatingMap.TrimToTableCount(inv, req.TableCount);
+
         inv.TableCount = req.TableCount;
         inv.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
 
-        return Ok(new { ok = true, unseated = orphaned.Count });
+        return Ok(new { ok = true, unseated = orphaned.Count, unmapped });
+    }
+
+    // ── Interactive seating map ──────────────────────────────
+
+    /// <summary>
+    /// Saves the venue map in one request: the switch, the plan image (one of this invitation's
+    /// own uploads, made through the normal media endpoint) and every table marker.
+    /// </summary>
+    [HttpPut("map")]
+    public async Task<IActionResult> UpdateMap([FromBody] UpdateSeatingMapRequest req, CancellationToken ct)
+    {
+        var inv = await db.Invitations.FirstOrDefaultAsync(i => i.Id == CurrentInvitationId, ct);
+        if (inv is null) return NotFound(new { error = "Invitation not found" });
+        if (!inv.SeatingEnabled) return Forbid();
+
+        if (req.MediaId is not null)
+        {
+            // Scoped by invitation: a couple can only use their own upload.
+            var media = await db.UserMedia.FirstOrDefaultAsync(
+                m => m.Id == req.MediaId && m.InvitationId == CurrentInvitationId, ct);
+            if (media is null) return BadRequest(new { error = "That image was not found. Please upload it again." });
+            if (!SeatingMap.IsAllowedImage(media))
+                return BadRequest(new { error = "The seating plan must be a JPG, PNG or WebP image." });
+        }
+
+        // Turning the map on with no picture would promise guests a map that is not there.
+        if (req.Enabled && req.MediaId is null)
+            return BadRequest(new { error = "Upload the seating plan before turning the map on." });
+
+        var error = SeatingMap.Validate(req.Markers, inv.TableCount, out var markers);
+        if (error is not null) return BadRequest(new { error });
+
+        inv.SeatingMapEnabled = req.Enabled;
+        inv.SeatingMapMediaId = req.MediaId;
+        SeatingMap.WriteMarkers(inv, markers);
+        inv.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+
+        return Ok(await SeatingMap.ForOwnerAsync(db, inv, ct));
     }
 
     // ── Assign seats for one guest ───────────────────────────
