@@ -612,11 +612,6 @@ const DEFAULT_DATA = {
 };
 
 // ── BASE64URL HELPERS (offline previews via ?d=) ───────
-function decodeData(s) {
-  s = s.replace(/-/g, '+').replace(/_/g, '/');
-  while (s.length % 4) s += '=';
-  return JSON.parse(decodeURIComponent(escape(atob(s))));
-}
 
 function mergeDefaults(data) {
   const out = JSON.parse(JSON.stringify(DEFAULT_DATA));
@@ -645,11 +640,9 @@ async function loadData() {
     if (demo) return mergeDefaults(demo);
   }
 
-  const enc = params.get('d');
-  if (enc) {
-    try { return mergeDefaults(decodeData(enc)); }
-    catch (e) { console.warn('Bad ?d payload:', e); }
-  }
+  // Unsaved edits from the admin's live preview (same-origin localStorage, never the URL).
+  const preview = window.InviteSafety && window.InviteSafety.readPreview(params);
+  if (preview) return mergeDefaults(preview);
 
   // Personal guest-list link: one call returns invitation data + guest info
   const token = params.get('g');
@@ -850,7 +843,7 @@ function renderLocations(l) {
       ${loc.time ? `<p class="loc-time serif">${esc(loc.time)}</p>` : ''}
       ${loc.name ? `<p class="loc-name">${esc(loc.name)}</p>` : ''}
       ${loc.addr ? `<p class="loc-addr">${esc(loc.addr)}</p>` : ''}
-      ${loc.url ? `<a class="btn-map" href="${esc(loc.url)}" target="_blank" rel="noopener">${pinIcon} Open in Google Maps</a>` : ''}
+      ${loc.url ? `<a class="btn-map" href="${esc(InviteSafety.safeHref(loc.url))}" target="_blank" rel="noopener">${pinIcon} Open in Google Maps</a>` : ''}
     </div>`).join('');
   return `
   <section${bgStyle(l.image)}>
@@ -868,7 +861,7 @@ function renderTimeline(t) {
       <div>
         <p class="tl-title">${esc(x.title || '')}</p>
         ${x.subtitle ? `<p class="tl-sub">${esc(x.subtitle)}</p>` : ''}
-        ${x.url ? `<a class="btn-map btn-map-sm" href="${esc(x.url)}" target="_blank" rel="noopener">${pinIcon} Location</a>` : ''}
+        ${x.url ? `<a class="btn-map btn-map-sm" href="${esc(InviteSafety.safeHref(x.url))}" target="_blank" rel="noopener">${pinIcon} Location</a>` : ''}
       </div>
     </div>`).join('');
   return `
@@ -944,7 +937,7 @@ function renderMemories(m) {
     <p class="mem-icon reveal">📷</p>
     ${m.title ? `<h2 class="sec-title-serif reveal">${esc(m.title)}</h2>` : ''}
     ${m.description ? `<p class="mem-desc reveal">${nl2br(m.description)}</p>` : ''}
-    ${m.url ? `<a class="btn-mem reveal" href="${esc(m.url)}" target="_blank" rel="noopener">📷&nbsp; ${esc(m.buttonText || 'Share Memories')}</a>` : ''}
+    ${m.url ? `<a class="btn-mem reveal" href="${esc(InviteSafety.safeHref(m.url))}" target="_blank" rel="noopener">📷&nbsp; ${esc(m.buttonText || 'Share Memories')}</a>` : ''}
   </section>`;
 }
 

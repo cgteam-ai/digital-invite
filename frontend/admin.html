@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
 <script src="./shared/config.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="/vendor/xlsx.full.min.js"></script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
@@ -447,12 +447,6 @@ function publicBase() {
   return location.origin + '/invitation';
 }
 
-// base64url-encode the invitation data for a live ?d= preview (matches the templates' decodeData).
-function encodeData(obj) {
-  return btoa(unescape(encodeURIComponent(JSON.stringify(obj))))
-    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
 // The id/token used to preview an invitation. Drafts are NOT served by slug, so unpublished
 // invitations must be previewed through the secret public token — identical to the header button
 // (this is why the old bottom button returned "Invitation not found" for drafts).
@@ -460,16 +454,21 @@ function previewKey(inv) {
   return (inv.status === 'Published' || !inv.publicToken) ? inv.slug : inv.publicToken;
 }
 
-// Single shared Preview implementation for BOTH buttons. `includeUnsaved` appends the current
-// editor state as ?d= (base64) so the live preview reflects unsaved edits; the dispatcher then
-// resolves the template and every template gives ?d= precedence over the saved copy. Opens in a
+// Single shared Preview implementation for BOTH buttons. `includeUnsaved` hands the current
+// editor state to the preview through localStorage (InviteSafety.writePreview) and names it with
+// ?preview=<key>; every template gives it precedence over the saved copy. It used to travel in
+// the URL as ?d=, which let any crafted link show arbitrary content on our domain. Opens in a
 // reused tab so the admin never loses their scroll position.
 function openPreview(includeUnsaved) {
   if (!currentInv) return;
   const key = previewKey(currentInv);
   if (!key) { toast('Save once to enable preview.', 'error'); return; }
   let url = `${publicBase()}?id=${encodeURIComponent(key)}`;
-  if (includeUnsaved) url += `&d=${encodeData(currentInv.data)}`;
+  if (includeUnsaved) {
+    const pk = window.InviteSafety && InviteSafety.writePreview(currentInv.data);
+    if (pk) url += `&preview=${encodeURIComponent(pk)}`;
+    else toast('Preview of unsaved edits is unavailable in this browser; showing the saved version.', 'error');
+  }
   window.open(url, 'invitationPreview');
 }
 
@@ -2023,7 +2022,9 @@ async function changeAdminPassword() {
   if (np.length < 8) { toast('New password must be at least 8 characters', 'error'); return; }
   if (np !== conf)   { toast('Passwords do not match', 'error'); return; }
   try {
-    await api('POST', '/api/auth/admin/change-password', { currentPassword: cur, newPassword: np });
+    const res = await api('POST', '/api/auth/admin/change-password', { currentPassword: cur, newPassword: np });
+    // Changing the password ends every earlier session, this one included; keep the fresh token.
+    if (res && res.token) sessionStorage.setItem(TOKEN_KEY, res.token);
     toast('Password updated', 'success');
     document.getElementById('admin-cur-pw').value = '';
     document.getElementById('admin-new-pw').value = '';

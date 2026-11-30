@@ -366,11 +366,6 @@ const DEFAULT_DATA = {
 };
 
 // ── HELPERS ────────────────────────────────────────────
-function decodeData(s) {
-  s = s.replace(/-/g, '+').replace(/_/g, '/');
-  while (s.length % 4) s += '=';
-  return JSON.parse(decodeURIComponent(escape(atob(s))));
-}
 function mergeDefaults(data) {
   const out = JSON.parse(JSON.stringify(DEFAULT_DATA));
   for (const k of Object.keys(data || {})) {
@@ -409,11 +404,9 @@ async function loadData() {
     if (demo) return mergeDefaults(demo);
   }
 
-  const enc = params.get('d');
-  if (enc) {
-    try { return mergeDefaults(decodeData(enc)); }
-    catch (e) { console.warn('Bad ?d payload:', e); }
-  }
+  // Unsaved edits from the admin's live preview (same-origin localStorage, never the URL).
+  const preview = window.InviteSafety && window.InviteSafety.readPreview(params);
+  if (preview) return mergeDefaults(preview);
 
   // Personal guest-list link (?g=<token>)
   const token = params.get('g');
@@ -565,7 +558,7 @@ function renderLocations(l) {
       ${loc.name ? `<div class="detail-venue">${esc(loc.name)}</div>` : ''}
       ${loc.addr ? `<div class="detail-location"><span class="pin">📍</span> ${esc(loc.addr)}</div>` : ''}
       ${loc.time ? `<div class="detail-time">${esc(loc.time)}</div>` : ''}
-      ${loc.url ? `<div><a class="btn-map" href="${esc(loc.url)}" target="_blank" rel="noopener">View on Map</a></div>` : ''}
+      ${loc.url ? `<div><a class="btn-map" href="${esc(InviteSafety.safeHref(loc.url))}" target="_blank" rel="noopener">View on Map</a></div>` : ''}
     </div>`).join('');
   return `
   <section class="split-section">
@@ -580,7 +573,7 @@ function renderTimeline(t) {
       <div class="timeline-icon">${esc(x.icon || '✦')}</div>
       <div class="timeline-time">${esc(x.time || '')}</div>
       <div class="timeline-desc">${esc(x.title || '')}${x.subtitle ? ` — ${esc(x.subtitle)}` : ''}</div>
-      ${x.url ? `<div><a class="btn-map btn-map-sm" href="${esc(x.url)}" target="_blank" rel="noopener">Location</a></div>` : ''}
+      ${x.url ? `<div><a class="btn-map btn-map-sm" href="${esc(InviteSafety.safeHref(x.url))}" target="_blank" rel="noopener">Location</a></div>` : ''}
     </div>`).join('');
   return `
   <section class="section">
@@ -639,7 +632,7 @@ function renderInfoBoxes(data) {
         <span class="box-icon">📷</span>
         ${m.title ? `<h3>${esc(m.title)}</h3>` : ''}
         ${m.description ? `<p>${nl2br(m.description)}</p>` : ''}
-        <a class="btn-box" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.buttonText || 'Share Memories')}</a>
+        <a class="btn-box" href="${esc(InviteSafety.safeHref(m.url))}" target="_blank" rel="noopener">${esc(m.buttonText || 'Share Memories')}</a>
       </div>`);
   }
 

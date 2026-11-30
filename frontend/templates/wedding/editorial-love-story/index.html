@@ -552,11 +552,6 @@ const DEFAULT_DATA = {
 };
 
 // ── HELPERS ────────────────────────────────────────────
-function decodeData(s) {
-  s = s.replace(/-/g, '+').replace(/_/g, '/');
-  while (s.length % 4) s += '=';
-  return JSON.parse(decodeURIComponent(escape(atob(s))));
-}
 function mergeDefaults(data) {
   const out = JSON.parse(JSON.stringify(DEFAULT_DATA));
   for (const k of Object.keys(data || {})) {
@@ -673,11 +668,9 @@ async function loadData() {
     if (demo) return mergeDefaults(demo);
   }
 
-  const enc = params.get('d');
-  if (enc) {
-    try { return mergeDefaults(decodeData(enc)); }
-    catch (e) { console.warn('Bad ?d payload:', e); }
-  }
+  // Unsaved edits from the admin's live preview (same-origin localStorage, never the URL).
+  const preview = window.InviteSafety && window.InviteSafety.readPreview(params);
+  if (preview) return mergeDefaults(preview);
 
   // Personal guest-list link (?g=<token>)
   const token = params.get('g');
@@ -978,7 +971,7 @@ function slideClose(data, ch) {
       ${memories ? `
         <div ${rv(4)}>
           ${m.description ? `<p class="close-note">${nl2br(m.description)}</p>` : ''}
-          <a class="btn-line" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.buttonText || 'Share Memories')}</a>
+          <a class="btn-line" href="${esc(InviteSafety.safeHref(m.url))}" target="_blank" rel="noopener">${esc(m.buttonText || 'Share Memories')}</a>
         </div>` : ''}
       <div ${rv(5)}><button type="button" class="btn-line" data-go="0">Back to the cover</button></div>
     </div></div>`;

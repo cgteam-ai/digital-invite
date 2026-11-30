@@ -197,6 +197,12 @@ internal sealed class FakeFileStorage : IFileStorage
     public Task<bool> DeleteAsync(string relativePath, CancellationToken ct = default)
         => Task.FromResult(_files.Remove(relativePath));
 
+    public Task DeleteFolderAsync(string relativePath, CancellationToken ct = default)
+    {
+        foreach (var k in _files.Keys.Where(k => k.StartsWith(relativePath.TrimEnd('/') + "/")).ToList()) _files.Remove(k);
+        return Task.CompletedTask;
+    }
+
     public Task<bool> ExistsAsync(string relativePath, CancellationToken ct = default)
         => Task.FromResult(_files.ContainsKey(relativePath));
 }

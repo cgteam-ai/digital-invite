@@ -742,7 +742,8 @@ function renderContact(s) {
     [s.facebookUrl,  'Facebook',  ICON.fb],
     [s.tikTokUrl,    'TikTok',    ICON.tiktok],
     [s.pinterestUrl, 'Pinterest', ICON.pin2]
-  ].filter(([url]) => url)
+  ].map(([url, label, svg]) => [webUrl(url), label, svg])
+    .filter(([url]) => url)
     .map(([url, label, svg]) => `<a href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(label)} (opens in a new tab)">${svg}</a>`).join('');
 
   // The round WhatsApp button uses the number set in Admin → Landing Page Contact Details → WhatsApp,
@@ -755,10 +756,19 @@ function renderContact(s) {
   wa.hidden = !waNumber;
 
   // A map set in the admin panel takes the place of the picture beside the form.
-  if (s.mapEmbedUrl) {
+  if (/^https?:\/\//i.test(String(s.mapEmbedUrl || '').trim())) {
     document.getElementById('mapHolder').innerHTML =
-      `<iframe src="${esc(s.mapEmbedUrl)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Our location"></iframe>`;
+      `<iframe src="${esc(s.mapEmbedUrl.trim())}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Our location"></iframe>`;
   }
+}
+
+/** A social link as an http(s) address, or '' when it cannot safely be one. */
+function webUrl(u) {
+  const s = String(u || '').trim();
+  if (/^https?:\/\//i.test(s)) return s;
+  // A pasted "instagram.com/name" has no scheme; anything else with a colon (javascript:, data:…)
+  // is refused.
+  return s && !s.includes(':') ? 'https://' + s : '';
 }
 
 (async function loadContact() {

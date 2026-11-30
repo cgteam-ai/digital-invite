@@ -48,7 +48,7 @@ public class ClientContactApiTests
         var (invId, adminId) = Seed(db);
         var ctrl = TestSupport.NewAdminController(db, adminId);
 
-        var result = await ctrl.CreateClient(new CreateClientRequest(invId, null, "secret1", "Couple", null));
+        var result = await ctrl.CreateClient(new CreateClientRequest(invId, null, "secret12", "Couple", null));
 
         Assert.IsType<BadRequestObjectResult>(result);
     }
@@ -60,7 +60,7 @@ public class ClientContactApiTests
         var (invId, adminId) = Seed(db);
         var ctrl = TestSupport.NewAdminController(db, adminId);
 
-        var result = await ctrl.CreateClient(new CreateClientRequest(invId, null, "secret1", "Couple", "+961 71 234 567"));
+        var result = await ctrl.CreateClient(new CreateClientRequest(invId, null, "secret12", "Couple", "+961 71 234 567"));
 
         Assert.IsType<OkObjectResult>(result);
         var client = await db.ClientAccounts.SingleAsync();
@@ -75,7 +75,7 @@ public class ClientContactApiTests
         var (invId, adminId) = Seed(db);
         var ctrl = TestSupport.NewAdminController(db, adminId);
 
-        var result = await ctrl.CreateClient(new CreateClientRequest(invId, "Couple@Example.com", "secret1", "Couple", null));
+        var result = await ctrl.CreateClient(new CreateClientRequest(invId, "Couple@Example.com", "secret12", "Couple", null));
 
         Assert.IsType<OkObjectResult>(result);
         var client = await db.ClientAccounts.SingleAsync();
@@ -89,15 +89,15 @@ public class ClientContactApiTests
         using var db = TestSupport.NewDb();
         var (invId, adminId) = Seed(db);
         var admin = TestSupport.NewAdminController(db, adminId);
-        await admin.CreateClient(new CreateClientRequest(invId, "couple@example.com", "secret1", "Couple", "+961 71 234 567"));
+        await admin.CreateClient(new CreateClientRequest(invId, "couple@example.com", "secret12", "Couple", "+961 71 234 567"));
 
         var auth = TestSupport.NewAuthController(db);
 
-        var byEmail = await auth.ClientLogin(new LoginRequest("couple@example.com", "secret1"));
+        var byEmail = await auth.ClientLogin(new LoginRequest("couple@example.com", "secret12"));
         Assert.IsType<OkObjectResult>(byEmail);
 
         // Phone typed with different spacing must still resolve (normalised match).
-        var byPhone = await auth.ClientLogin(new LoginRequest("+961-71-234-567", "secret1"));
+        var byPhone = await auth.ClientLogin(new LoginRequest("+961-71-234-567", "secret12"));
         Assert.IsType<OkObjectResult>(byPhone);
 
         var wrong = await auth.ClientLogin(new LoginRequest("couple@example.com", "nope"));

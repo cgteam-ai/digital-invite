@@ -4,6 +4,7 @@ using System.Text.Json;
 using InvitationPlatform.Api.Dtos;
 using InvitationPlatform.Api.Services;
 using InvitationPlatform.Api.Services.Email;
+using InvitationPlatform.Api.Services.Media;
 using InvitationPlatform.Domain.Entities;
 using InvitationPlatform.Domain.Enums;
 using InvitationPlatform.Infrastructure.Data;
@@ -125,6 +126,8 @@ public class AdminController(AppDbContext db) : ControllerBase
     [HttpPost("invitations")]
     public async Task<IActionResult> CreateInvitation([FromBody] CreateInvitationRequest req)
     {
+        if (!IsValidSlug(req.Slug))
+            return BadRequest(new { error = SlugRule });
         if (await db.Invitations.AnyAsync(i => i.Slug == req.Slug))
             return Conflict(new { error = "Slug already exists" });
 
@@ -156,6 +159,10 @@ public class AdminController(AppDbContext db) : ControllerBase
             .FirstOrDefaultAsync(i => i.Id == id);
         if (inv is null) return NotFound();
 
+        // Validated only when it changes, so an invitation saved before the rule existed can
+        // still be edited without being forced onto a new public address.
+        if (inv.Slug != req.Slug && !IsValidSlug(req.Slug))
+            return BadRequest(new { error = SlugRule });
         if (inv.Slug != req.Slug && await db.Invitations.AnyAsync(i => i.Slug == req.Slug))
             return Conflict(new { error = "Slug already taken" });
 
@@ -200,12 +207,23 @@ public class AdminController(AppDbContext db) : ControllerBase
     }
 
     [HttpDelete("invitations/{id}")]
-    public async Task<IActionResult> DeleteInvitation(Guid id)
+    public async Task<IActionResult> DeleteInvitation(Guid id, [FromServices] MediaService media)
     {
         var inv = await db.Invitations.FindAsync(id);
         if (inv is null) return NotFound();
         db.Invitations.Remove(inv);
         await db.SaveChangesAsync();
+        // The database cascade removes the media ROWS; the files are ours to remove. Without this
+        // a deleted couple's photos stayed on disk indefinitely. After the commit, so a failed
+        // delete never leaves rows pointing at files that are gone.
+        try { await media.DeleteAllFilesAsync(id); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The invitation is gone either way; a stuck file is a housekeeping problem, not the
+            // admin's, so it is logged rather than turned into an error for a delete that worked.
+            HttpContext.RequestServices.GetRequiredService<ILogger<AdminController>>()
+                .LogWarning(ex, "Could not remove media files of deleted invitation {Id}", id);
+        }
         return NoContent();
     }
 
@@ -230,8 +248,8 @@ public class AdminController(AppDbContext db) : ControllerBase
             return BadRequest(new { error = "Provide at least an email address or a phone number" });
         if (email is not null && !ContactHelper.IsValidEmail(email))
             return BadRequest(new { error = "Please enter a valid email address" });
-        if (req.Password.Length < 6)
-            return BadRequest(new { error = "Password must be at least 6 characters" });
+        if (string.IsNullOrEmpty(req.Password) || req.Password.Length < AuthController.MinPasswordLength)
+            return BadRequest(new { error = $"Password must be at least {AuthController.MinPasswordLength} characters" });
 
         if (await db.ClientAccounts.AnyAsync(c => c.InvitationId == req.InvitationId))
             return Conflict(new { error = "This invitation already has a client account" });
@@ -328,6 +346,11 @@ public class AdminController(AppDbContext db) : ControllerBase
     [HttpPut("landing-settings")]
     public async Task<IActionResult> UpdateLandingSettings([FromBody] LandingSettingsDto req, CancellationToken ct)
     {
+        // The column limits; exceeding one used to surface as a 500.
+        if (Over(req.CompanyEmail, 256) || Over(req.PhoneNumber, 64) || Over(req.WhatsAppNumber, 64)
+            || Over(req.CompanyAddress, 512) || Over(req.InstagramUrl, 512) || Over(req.FacebookUrl, 512)
+            || Over(req.TikTokUrl, 512) || Over(req.PinterestUrl, 512) || Over(req.MapEmbedUrl, 1024))
+            return BadRequest(new { error = "One of the fields is too long." });
         var s = await db.LandingSettings.OrderBy(x => x.UpdatedAt).FirstOrDefaultAsync(ct);
         if (s is null)
         {
@@ -409,6 +432,18 @@ public class AdminController(AppDbContext db) : ControllerBase
         await db.SaveChangesAsync(ct);
         return Ok(new { ok = true, cleared = unread.Count });
     }
+
+    private static bool Over(string? s, int max) => s is not null && s.Trim().Length > max;
+
+    private const string SlugRule = "The address may only use letters, numbers and - . _ ~ (at most 256 characters).";
+
+    /// <summary>
+    /// Same character class the /invite and page rewrites accept, so every slug saved is one the
+    /// public URL can actually reach.
+    /// </summary>
+    public static bool IsValidSlug(string? slug) =>
+        !string.IsNullOrEmpty(slug) && slug.Length <= 256 && slug.Trim('.').Length > 0
+        && slug.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_' or '~');
 
     private static string RandomHex(int bytes)
     {

@@ -117,11 +117,6 @@
   }
 
   // ── DATA LOADING ───────────────────────────────────────
-  function decodeData(s) {
-    s = s.replace(/-/g, '+').replace(/_/g, '/');
-    while (s.length % 4) s += '=';
-    return JSON.parse(decodeURIComponent(escape(atob(s))));
-  }
   const clone = o => JSON.parse(JSON.stringify(o));
   /** Section-by-section merge over the template's defaults (a section's own fields win). */
   function mergeDefaults(defaults, data) {
@@ -142,18 +137,16 @@
     return data;
   }
 
-  /** ?demo=<key> → ?d=<base64> → personal guest link ?g= → ?id=<slug> → the template's defaults. */
+  /** ?demo=<key> → ?preview=<key> → personal guest link ?g= → ?id=<slug> → the template's defaults. */
   async function loadData(defaults) {
     const params = parseQuery();
     if (window.getDemoData) {
       const demo = window.getDemoData(window.location.search);
       if (demo) return mergeDefaults(defaults, demo);
     }
-    const enc = params.get('d');
-    if (enc) {
-      try { return mergeDefaults(defaults, decodeData(enc)); }
-      catch (e) { console.warn('Bad ?d payload:', e); }
-    }
+    // Unsaved edits from the admin's live preview (same-origin localStorage, never the URL).
+    const preview = window.InviteSafety && window.InviteSafety.readPreview(params);
+    if (preview) return mergeDefaults(defaults, preview);
     const token = params.get('g');
     if (token) {
       try {

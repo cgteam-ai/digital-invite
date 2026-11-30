@@ -5,22 +5,50 @@ using InvitationPlatform.Domain.Entities;
 using InvitationPlatform.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace InvitationPlatform.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
+[EnableRateLimiting(RateLimitPolicies.Auth)]
 public class AuthController(AppDbContext db, JwtTokenService jwt) : ControllerBase
 {
+    /// <summary>Shortest password accepted anywhere a password is set.</summary>
+    public const int MinPasswordLength = 8;
+    private const int MaxPasswordLength = 128;   // bcrypt only reads 72 bytes; refuse giant bodies
+
+    /// <summary>
+    /// A real bcrypt hash of a random string, verified against when no account matches, so an
+    /// unknown email costs the same time as a wrong password and response timing does not reveal
+    /// which emails have accounts.
+    /// </summary>
+    private static readonly string DummyHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString());
+
+    private static string? PasswordProblem(string? password) =>
+        string.IsNullOrEmpty(password) || password.Length < MinPasswordLength
+            ? $"New password must be at least {MinPasswordLength} characters"
+            : password.Length > MaxPasswordLength ? "New password is too long" : null;
+
+    private string AdminToken(AdminAccount a) =>
+        jwt.CreateToken(a.Id, a.Email, a.IsSuperAdmin ? "SuperAdmin" : "Admin", a.FullName, passwordHash: a.PasswordHash);
+
+    private string ClientToken(ClientAccount c) =>
+        jwt.CreateToken(c.Id, c.Email ?? c.Phone ?? "", "Client", c.FullName, c.InvitationId,
+            passwordHash: c.PasswordHash, mustChangePassword: c.MustChangePassword);
+
     [HttpPost("admin/login")]
     [AllowAnonymous]
     public async Task<IActionResult> AdminLogin([FromBody] LoginRequest req)
     {
+        // Emails are compared case-insensitively and trimmed — the same rule the change-email
+        // endpoint and the seeder use — so "Admin@x.com " and "admin@x.com" are one account.
+        var email = ContactHelper.NormalizeEmail(req.Email) ?? "";
         var admin = await db.AdminAccounts
-            .FirstOrDefaultAsync(a => a.Email == req.Email && a.IsActive);
+            .FirstOrDefaultAsync(a => a.Email.ToLower() == email && a.IsActive);
 
-        if (admin is null || !BCrypt.Net.BCrypt.Verify(req.Password, admin.PasswordHash))
+        if (!BCrypt.Net.BCrypt.Verify(req.Password ?? "", admin?.PasswordHash ?? DummyHash) || admin is null)
             return Unauthorized(new { error = "Invalid credentials" });
 
         admin.LastLoginAt = DateTime.UtcNow;
@@ -29,8 +57,7 @@ public class AuthController(AppDbContext db, JwtTokenService jwt) : ControllerBa
         // Super Admins get the elevated role that unlocks the /admin section; every other
         // admin authenticates but stays on the ordinary "Admin" role (no /admin access).
         var role = admin.IsSuperAdmin ? "SuperAdmin" : "Admin";
-        var token = jwt.CreateToken(admin.Id, admin.Email, role, admin.FullName);
-        return Ok(new LoginResponse(token, role, admin.FullName, false));
+        return Ok(new LoginResponse(AdminToken(admin), role, admin.FullName, false));
     }
 
     [HttpPost("client/login")]
@@ -53,16 +80,19 @@ public class AuthController(AppDbContext db, JwtTokenService jwt) : ControllerBa
                 : await db.ClientAccounts.FirstOrDefaultAsync(c => c.Phone == phone && c.IsActive);
         }
 
-        if (client is null || !BCrypt.Net.BCrypt.Verify(req.Password, client.PasswordHash))
+        if (!BCrypt.Net.BCrypt.Verify(req.Password ?? "", client?.PasswordHash ?? DummyHash) || client is null)
             return Unauthorized(new { error = "Invalid credentials" });
 
         client.LastLoginAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
 
-        var token = jwt.CreateToken(client.Id, client.Email ?? client.Phone ?? "", "Client", client.FullName, client.InvitationId);
-        return Ok(new LoginResponse(token, "Client", client.FullName, client.MustChangePassword));
+        return Ok(new LoginResponse(ClientToken(client), "Client", client.FullName, client.MustChangePassword));
     }
 
+    /// <summary>
+    /// Changing the password ends every other session (their tokens carry the old stamp), so the
+    /// response carries a fresh token for the caller to keep using.
+    /// </summary>
     [HttpPost("client/change-password")]
     [Authorize(Roles = "Client")]
     public async Task<IActionResult> ChangeClientPassword([FromBody] ChangePasswordRequest req)
@@ -80,13 +110,13 @@ public class AuthController(AppDbContext db, JwtTokenService jwt) : ControllerBa
                 return BadRequest(new { error = "Current password is incorrect" });
         }
 
-        if (req.NewPassword.Length < 8)
-            return BadRequest(new { error = "New password must be at least 8 characters" });
+        if (PasswordProblem(req.NewPassword) is { } problem)
+            return BadRequest(new { error = problem });
 
         client.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
         client.MustChangePassword = false;
         await db.SaveChangesAsync();
-        return Ok(new { ok = true });
+        return Ok(new { ok = true, token = ClientToken(client) });
     }
 
     [HttpPost("client/change-email")]
@@ -97,11 +127,13 @@ public class AuthController(AppDbContext db, JwtTokenService jwt) : ControllerBa
         var client = await db.ClientAccounts.FindAsync(clientId);
         if (client is null) return Unauthorized();
 
-        if (!BCrypt.Net.BCrypt.Verify(req.CurrentPassword, client.PasswordHash))
+        if (string.IsNullOrEmpty(req.CurrentPassword) || !BCrypt.Net.BCrypt.Verify(req.CurrentPassword, client.PasswordHash))
             return BadRequest(new { error = "Current password is incorrect" });
 
-        var email = req.NewEmail?.Trim().ToLowerInvariant();
-        if (string.IsNullOrEmpty(email)) return BadRequest(new { error = "New email is required" });
+        var email = ContactHelper.NormalizeEmail(req.NewEmail);
+        if (email is null) return BadRequest(new { error = "New email is required" });
+        if (!ContactHelper.IsValidEmail(email) || email.Length > 256)
+            return BadRequest(new { error = "Please enter a valid email address" });
         if (await db.ClientAccounts.AnyAsync(c => c.Email == email && c.Id != clientId))
             return BadRequest(new { error = "Email already in use" });
 
@@ -122,12 +154,13 @@ public class AuthController(AppDbContext db, JwtTokenService jwt) : ControllerBa
             return BadRequest(new { error = "Current password is required" });
         if (!BCrypt.Net.BCrypt.Verify(req.CurrentPassword, admin.PasswordHash))
             return BadRequest(new { error = "Current password is incorrect" });
-        if (req.NewPassword.Length < 8)
-            return BadRequest(new { error = "New password must be at least 8 characters" });
+        if (PasswordProblem(req.NewPassword) is { } problem)
+            return BadRequest(new { error = problem });
 
         admin.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
+        admin.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
-        return Ok(new { ok = true });
+        return Ok(new { ok = true, token = AdminToken(admin) });
     }
 
     [HttpPost("admin/change-email")]
@@ -138,15 +171,18 @@ public class AuthController(AppDbContext db, JwtTokenService jwt) : ControllerBa
         var admin = await db.AdminAccounts.FindAsync(adminId);
         if (admin is null) return Unauthorized();
 
-        if (!BCrypt.Net.BCrypt.Verify(req.CurrentPassword, admin.PasswordHash))
+        if (string.IsNullOrEmpty(req.CurrentPassword) || !BCrypt.Net.BCrypt.Verify(req.CurrentPassword, admin.PasswordHash))
             return BadRequest(new { error = "Current password is incorrect" });
 
-        var email = req.NewEmail?.Trim().ToLowerInvariant();
-        if (string.IsNullOrEmpty(email)) return BadRequest(new { error = "New email is required" });
-        if (await db.AdminAccounts.AnyAsync(a => a.Email == email && a.Id != adminId))
+        var email = ContactHelper.NormalizeEmail(req.NewEmail);
+        if (email is null) return BadRequest(new { error = "New email is required" });
+        if (!ContactHelper.IsValidEmail(email) || email.Length > 256)
+            return BadRequest(new { error = "Please enter a valid email address" });
+        if (await db.AdminAccounts.AnyAsync(a => a.Email.ToLower() == email && a.Id != adminId))
             return BadRequest(new { error = "Email already in use" });
 
         admin.Email = email;
+        admin.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
         return Ok(new { ok = true });
     }

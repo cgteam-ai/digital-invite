@@ -125,6 +125,17 @@ builder.Services
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
             ClockSkew = TimeSpan.FromSeconds(30)
         };
+        // A valid signature only proves we issued the token. Re-check the account so that
+        // deactivation and password changes/resets end existing sessions immediately.
+        opt.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async ctx =>
+            {
+                var db = ctx.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                var reason = await SessionValidator.ValidateAsync(ctx.Principal!, db, ctx.HttpContext.RequestAborted);
+                if (reason is not null) ctx.Fail(reason);
+            }
+        };
     });
 builder.Services.AddAuthorization();
 
@@ -172,34 +183,38 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 });
 
 // ── Rate limiting ────────────────────────────────────────────────────
-// Only the anonymous seating lookup carries a policy. A global limiter is the wrong shape: one
-// invitation page pulls dozens of images from /api/public/media, so a budget large enough for
-// that would be useless against someone harvesting a guest list.
+// Per-endpoint policies only (see RateLimitPolicies for each budget and why). A global limiter
+// is the wrong shape: one invitation page pulls dozens of images from /api/public/media, so a
+// budget large enough for that would be useless against someone guessing passwords.
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-    o.AddPolicy(RateLimitPolicies.SeatingLookup, http => RateLimitPartition.GetFixedWindowLimiter(
-        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions
-        {
-            // Sustained ~1 request every 2 seconds. A guest looking themselves up needs two or
-            // three; harvesting a 200-name list needs hundreds.
-            PermitLimit = 30,
-            Window = TimeSpan.FromMinutes(1),
-            QueueLimit = 0
-        }));
+    static void PerIp(RateLimiterOptions o, string policy, int permits, TimeSpan window) =>
+        o.AddPolicy(policy, http => RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = window, QueueLimit = 0 }));
+
+    // Sustained ~1 request every 2 seconds. A guest looking themselves up needs two or three;
+    // harvesting a 200-name list needs hundreds.
+    PerIp(o, RateLimitPolicies.SeatingLookup, 30, TimeSpan.FromMinutes(1));
+    PerIp(o, RateLimitPolicies.Auth, 10, TimeSpan.FromMinutes(5));
+    PerIp(o, RateLimitPolicies.PublicWrite, 20, TimeSpan.FromMinutes(1));
+    PerIp(o, RateLimitPolicies.DemoRequest, 5, TimeSpan.FromMinutes(10));
+    PerIp(o, RateLimitPolicies.GuestLookup, 60, TimeSpan.FromMinutes(1));
 
     o.OnRejected = async (ctx, ct) =>
     {
-        ctx.HttpContext.Response.Headers.RetryAfter = "60";
+        var retryAfter = ctx.Lease.TryGetMetadata(MetadataName.RetryAfter, out var ra)
+            ? (int)Math.Ceiling(ra.TotalSeconds) : 60;
+        ctx.HttpContext.Response.Headers.RetryAfter = retryAfter.ToString();
         ctx.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>()
             .CreateLogger("RateLimiter")
-            .LogWarning("Seating lookup rate limit hit on {Path} by {Ip}",
+            .LogWarning("Rate limit hit on {Path} by {Ip}",
                 ctx.HttpContext.Request.Path,
                 ctx.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown");
         await ctx.HttpContext.Response.WriteAsJsonAsync(
-            new { error = "Too many lookups. Please wait a minute and try again." }, ct);
+            new { error = "Too many attempts. Please wait a few minutes and try again." }, ct);
     };
 });
 
@@ -300,6 +315,20 @@ app.UseCors("Frontend");
 // on PublicSeatingController is visible to it.
 app.UseRateLimiter();
 app.UseAuthentication();
+// A client whose password was set by an admin must replace it before doing anything else. The
+// dashboard already enforces this; this makes the API enforce it too, so a token issued with a
+// pending change cannot be used directly against the client endpoints.
+app.Use(async (ctx, next) =>
+{
+    if (ctx.User.HasClaim(JwtTokenService.MustChangePasswordClaim, "true")
+        && ctx.Request.Path.StartsWithSegments("/api/client"))
+    {
+        ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await ctx.Response.WriteAsJsonAsync(new { error = "Please change your password first." });
+        return;
+    }
+    await next();
+});
 app.UseAuthorization();
 app.MapControllers();
 

@@ -7,8 +7,8 @@
 <meta name="robots" content="noindex, nofollow">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
 <script src="./shared/config.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="/vendor/xlsx.full.min.js"></script>
+<script src="/vendor/qrcode.min.js"></script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
@@ -806,7 +806,9 @@ async function doChangePassword() {
   btn.textContent = 'Saving…';
 
   try {
-    await api('POST', '/api/auth/client/change-password', { newPassword: np });
+    const res = await api('POST', '/api/auth/client/change-password', { newPassword: np });
+    // Changing the password ends every earlier session, this one included; keep the fresh token.
+    if (res && res.token) sessionStorage.setItem(TOKEN_KEY, res.token);
     const user = JSON.parse(sessionStorage.getItem(USER_KEY) || '{}');
     user.mustChangePassword = false;
     sessionStorage.setItem(USER_KEY, JSON.stringify(user));
@@ -1064,7 +1066,7 @@ function renderEditForm() {
       <div class="edit-body">
         <div class="edit-grid">
           <div class="edit-field full"><label>Deadline message</label><input id="ef-rsvpDeadline" value="${escHtml(rv.deadline||'')}"></div>
-          <div class="edit-field"><label>Max guests per RSVP</label><input id="ef-rsvpMax" type="number" min="1" max="50" value="${rv.maxPeople||10}"></div>
+          <div class="edit-field"><label>Max guests per RSVP</label><input id="ef-rsvpMax" type="number" value="${Number(rv.maxPeople)||10}" readonly disabled title="Set by your planner"><small style="color:var(--muted)">Set by your planner. Contact them to change it.</small></div>
         </div>
       </div>
     </div>
@@ -1582,7 +1584,9 @@ async function changeMyPassword() {
   if (np.length < 8) { toast('New password must be at least 8 characters.', 'err'); return; }
   if (np !== conf)   { toast('Passwords do not match.', 'err'); return; }
   try {
-    await api('POST', '/api/auth/client/change-password', { currentPassword: cur, newPassword: np });
+    const res = await api('POST', '/api/auth/client/change-password', { currentPassword: cur, newPassword: np });
+    // Changing the password ends every earlier session, this one included; keep the fresh token.
+    if (res && res.token) sessionStorage.setItem(TOKEN_KEY, res.token);
     toast('Password updated.', 'ok');
     ['acc-cur-pw','acc-new-pw','acc-conf-pw'].forEach(id => document.getElementById(id).value = '');
   } catch (e) { toast(e.message, 'err'); }

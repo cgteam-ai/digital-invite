@@ -313,11 +313,6 @@ const DEFAULT_DATA = {
 };
 
 // ── HELPERS ────────────────────────────────────────────
-function decodeData(s) {
-  s = s.replace(/-/g, '+').replace(/_/g, '/');
-  while (s.length % 4) s += '=';
-  return JSON.parse(decodeURIComponent(escape(atob(s))));
-}
 function mergeDefaults(data) {
   const out = JSON.parse(JSON.stringify(DEFAULT_DATA));
   for (const k of Object.keys(data || {})) {
@@ -365,11 +360,9 @@ async function loadData() {
     if (demo) return mergeDefaults(demo);
   }
 
-  const enc = params.get('d');
-  if (enc) {
-    try { return mergeDefaults(decodeData(enc)); }
-    catch (e) { console.warn('Bad ?d payload:', e); }
-  }
+  // Unsaved edits from the admin's live preview (same-origin localStorage, never the URL).
+  const preview = window.InviteSafety && window.InviteSafety.readPreview(params);
+  if (preview) return mergeDefaults(preview);
 
   // Personal guest-list link (?g=<token>)
   const token = params.get('g');
@@ -681,7 +674,7 @@ function renderNotes(data) {
     <section class="section note-block">
       ${m.title ? `<h2 class="note-title script rv-wipe">${esc(m.title)}</h2>` : ''}
       ${m.description ? `<p class="note-body rv">${nl2br(m.description)}</p>` : ''}
-      <a class="btn-link rv" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.buttonText || 'Share Memories')}</a>
+      <a class="btn-link rv" href="${esc(InviteSafety.safeHref(m.url))}" target="_blank" rel="noopener">${esc(m.buttonText || 'Share Memories')}</a>
     </section>`);
   }
   return out.join('');

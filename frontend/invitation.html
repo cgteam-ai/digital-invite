@@ -60,6 +60,9 @@
     const target = new URLSearchParams(params);
     target.delete('g');
     target.delete('id');
+    // Never forward an inline-content payload: ?d= used to let any link replace the invitation's
+    // content. Templates no longer read it; it is dropped here too so old links stay inert.
+    target.delete('d');
     if (guestKey) target.set('g', guestKey);
     else          target.set('id', id);
 
