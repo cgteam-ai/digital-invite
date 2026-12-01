@@ -2,9 +2,11 @@ namespace InvitationPlatform.Api.Dtos;
 
 // ── AUTH ────────────────────────────────────────────────────
 public record LoginRequest(string Email, string Password);
-public record LoginResponse(string Token, string Role, string FullName, bool MustChangePassword);
+// Token is null for browsers, which get an HttpOnly cookie instead (see AuthCookies).
+public record LoginResponse(string? Token, string Role, string FullName, bool MustChangePassword);
 public record ChangePasswordRequest(string? CurrentPassword, string NewPassword);
 public record ChangeEmailRequest(string CurrentPassword, string NewEmail);
+public record ConfirmEmailRequest(string Token);
 public record UpdateClientCredentialsRequest(string? NewEmail, string? NewPassword, string? NewPhone = null);
 
 // ── INVITATION DATA SHAPE (matches the existing JS data model) ──
@@ -229,7 +231,8 @@ public record InvitationFull(
     string? EventType, DateTime? EventDate, int MaxAttendees,
     Guid? TemplateId, DateTime UpdatedAt, InvitationData Data,
     string? PublicToken = null,
-    bool SeatingEnabled = false);
+    bool SeatingEnabled = false,
+    int ContentVersion = 0);
 
 public record CreateInvitationRequest(
     string Title, string Slug, Guid? TemplateId,
@@ -241,7 +244,9 @@ public record UpdateInvitationRequest(
     // Nullable and defaulted so "absent" means "leave as it is", following
     // UpdateClientCredentialsRequest. A plain bool would default to false and silently switch
     // seating OFF on every save from a client that does not send the field.
-    bool? SeatingEnabled = null);
+    bool? SeatingEnabled = null,
+    // The ContentVersion the editor loaded. Null (an older client) skips the conflict check.
+    int? ExpectedVersion = null);
 
 // ── TEMPLATE ───────────────────────────────────────────────
 public record TemplateDto(
@@ -298,7 +303,7 @@ public record CreateGuestRequest(string Name, int MaxAttendees);
 public record UpdateGuestRequest(string Name, int MaxAttendees);
 
 // ── CLIENT SELF-EDIT ───────────────────────────────────────
-public record ClientUpdateInvitationRequest(string Title, InvitationData Data);
+public record ClientUpdateInvitationRequest(string Title, InvitationData Data, int? ExpectedVersion = null);
 
 // ── LANDING PAGE SETTINGS ──────────────────────────────────
 // Public contact details shown on the landing page; every field is optional and blank ones
@@ -307,6 +312,11 @@ public record LandingSettingsDto(
     string? CompanyEmail, string? PhoneNumber, string? WhatsAppNumber, string? CompanyAddress,
     string? InstagramUrl, string? FacebookUrl, string? TikTokUrl, string? PinterestUrl,
     string? MapEmbedUrl);
+
+// ── TEAM ACTIVITY LOG ──────────────────────────────────────
+public record AuditEntryDto(
+    long Id, DateTime CreatedAt, string Action, string? EntityType, Guid? EntityId, Guid? InvitationId,
+    string? InvitationTitle, string? AdminName, string? AdminEmail, string? Details, string? IpAddress);
 
 // ── DEMO REQUESTS (landing page enquiry form) ──────────────
 public record DemoRequestSubmission(

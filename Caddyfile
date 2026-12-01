@@ -39,10 +39,15 @@
 		-Server
 	}
 
-	# HSTS is deliberately left off until the certificate has been working for a while.
-	# Browsers cache it for its full max-age, so enabling it before you are confident in the
-	# TLS setup can lock visitors out of a site you cannot quickly fix. To enable later, add:
-	#   header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	# HSTS: the certificate has been renewing automatically in production, so browsers may now
+	# be told to use HTTPS only. Deliberately WITHOUT includeSubDomains or preload — those are
+	# hard to undo, and a future subdomain without TLS would be locked out. Browsers ignore this
+	# header on plain-HTTP responses, so the ":80" local rehearsal is unaffected.
+	header Strict-Transport-Security "max-age=31536000"
+
+	# The Content-Security-Policy comes from the web container (frontend/security-headers.conf),
+	# so local, CI, beta and production all serve the same one. Not repeated here: two policies
+	# would both be enforced, and two copies would drift apart.
 
 	# ── Application ──────────────────────────────────────────────────────────
 	# All routing — static files, the /api proxy, /invite rewrites — lives in the web
@@ -91,6 +96,8 @@
 		# avoids a half-finished feature being indexed under the brand, and avoids beta pages
 		# competing with production's for the same queries.
 		X-Robots-Tag "noindex, nofollow"
+		# Same as production, so beta tests what will ship.
+		Strict-Transport-Security "max-age=31536000"
 	}
 
 	reverse_proxy invitation-beta-web:80

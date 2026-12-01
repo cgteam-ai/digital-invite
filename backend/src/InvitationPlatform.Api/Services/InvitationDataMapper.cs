@@ -59,12 +59,23 @@ public static class InvitationDataMapper
                 case SectionType.Music:    data.Music    = Deserialize<MusicData>(s.Config);    SetEnabled(data.Music,    s.Enabled); break;
             }
         }
-        return data;
+        return Scrubbed(data);
+    }
+
+    /// <summary>
+    /// The same content with every script-bearing URL blanked (see <see cref="UrlSafety"/>).
+    /// Applied on save and on read, so rows stored before the check existed are served clean.
+    /// </summary>
+    public static InvitationData Scrubbed(InvitationData data)
+    {
+        var node = JsonSerializer.SerializeToNode(data, Json);
+        return UrlSafety.Scrub(node) == 0 ? data : node.Deserialize<InvitationData>(Json) ?? data;
     }
 
     /// <summary>Replaces the sections of an invitation with rows reconstructed from the DTO.</summary>
     public static void ApplyData(Invitation inv, InvitationData data)
     {
+        data = Scrubbed(data);
         inv.Sections.Clear();
 
         var order = 0;
@@ -74,7 +85,7 @@ public static class InvitationDataMapper
         if (data.Locations is not null)
         {
             var sec = BuildSection(SectionType.Locations, new LocationsConfig(data.Locations), data.Locations.Enabled, order++);
-            foreach (var (loc, i) in data.Locations.Items.Select((l, i) => (l, i)))
+            foreach (var (loc, i) in (data.Locations.Items ?? []).Select((l, i) => (l, i)))
             {
                 sec.Locations.Add(new Location
                 {
@@ -93,7 +104,7 @@ public static class InvitationDataMapper
         if (data.Gifts is not null)
         {
             var sec = BuildSection(SectionType.Gifts, new GiftsConfig(data.Gifts), data.Gifts.Enabled, order++);
-            foreach (var (g, i) in data.Gifts.Items.Select((g, i) => (g, i)))
+            foreach (var (g, i) in (data.Gifts.Items ?? []).Select((g, i) => (g, i)))
             {
                 sec.GiftAccounts.Add(new GiftAccount
                 {

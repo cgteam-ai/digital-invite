@@ -1,3 +1,4 @@
+using InvitationPlatform.Api.Auth;
 using InvitationPlatform.Api.Dtos;
 using InvitationPlatform.Api.Services;
 using InvitationPlatform.Api.Services.Email;
@@ -7,6 +8,7 @@ using InvitationPlatform.Domain.Enums;
 using InvitationPlatform.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -26,6 +28,7 @@ public class PublicController(AppDbContext db, MediaService media) : ControllerB
     /// as soon as the enquiry is safely stored — they should never see our mail problems.
     /// </summary>
     [HttpPost("demo-request")]
+    [EnableRateLimiting(RateLimitPolicies.DemoRequest)]
     public async Task<IActionResult> SubmitDemoRequest(
         [FromBody] DemoRequestSubmission req, [FromServices] IEmailSender email,
         [FromServices] IOptions<SmtpOptions> smtp, CancellationToken ct)
@@ -48,6 +51,18 @@ public class PublicController(AppDbContext db, MediaService media) : ControllerB
             return BadRequest(new { error = "Please enter a valid email address." });
         if (message is { Length: > 4000 })
             return BadRequest(new { error = "Message is too long." });
+        // The column limits. Exceeding one used to fail the INSERT with a 500 — and lose the lead.
+        if (mail is { Length: > 256 })
+            return BadRequest(new { error = "Email address is too long." });
+        if (phone is { Length: > 64 })
+            return BadRequest(new { error = "Phone number is too long." });
+        if (company is { Length: > 256 })
+            return BadRequest(new { error = "Company name is too long." });
+        if (evt is { Length: > 64 })
+            return BadRequest(new { error = "Event type is too long." });
+        if (string.IsNullOrEmpty(phone)) phone = null;
+        if (string.IsNullOrEmpty(company)) company = null;
+        if (string.IsNullOrEmpty(evt)) evt = null;
 
         var entity = new DemoRequest
         {
@@ -171,13 +186,22 @@ public class PublicController(AppDbContext db, MediaService media) : ControllerB
     [HttpGet("guest/{key}")]
     public async Task<IActionResult> GetByGuestKey(string key)
     {
+        // Name-based links can be guessed; see GuestLinkGuard for why only misses are counted.
+        var guard = HttpContext.RequestServices?.GetService<GuestLinkGuard>();
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        if (guard?.IsBlocked(ip) == true) return TooManyLinkGuesses();
+
         var guest = await db.Guests
             .Include(g => g.Invitation).ThenInclude(i => i.Template)
             .Include(g => g.Invitation).ThenInclude(i => i.Sections).ThenInclude(s => s.Locations)
             .Include(g => g.Invitation).ThenInclude(i => i.Sections).ThenInclude(s => s.GiftAccounts)
             .FirstOrDefaultAsync(g => (g.Slug == key || g.Token == key)
                                       && g.Invitation.Status == InvitationStatus.Published);
-        if (guest is null) return NotFound(new { error = "Invitation not found" });
+        if (guest is null)
+        {
+            guard?.RecordMiss(ip);
+            return NotFound(new { error = "Invitation not found" });
+        }
 
         var inv = guest.Invitation;
         var templateKey = inv.Template is not null
@@ -208,11 +232,14 @@ public class PublicController(AppDbContext db, MediaService media) : ControllerB
 
     /// <summary>Submits an RSVP from a guest (no auth).</summary>
     [HttpPost("invitations/{slug}/rsvp")]
+    [EnableRateLimiting(RateLimitPolicies.PublicWrite)]
     public async Task<IActionResult> SubmitRsvp(string slug, [FromBody] SubmitRsvpRequest req)
     {
         var inv = await db.Invitations
             .FirstOrDefaultAsync(i => i.Slug == slug && i.Status == InvitationStatus.Published);
         if (inv is null) return NotFound(new { error = "Invitation not found" });
+
+        if (RsvpProblem(req) is { } problem) return BadRequest(new { error = problem });
 
         // Accept only the literal "yes"/"no" — Enum.TryParse would otherwise let numeric
         // strings like "5" through and silently treat them as a decline.
@@ -234,16 +261,24 @@ public class PublicController(AppDbContext db, MediaService media) : ControllerB
         Guest? guest = null;
         if (!string.IsNullOrEmpty(req.GuestToken))
         {
+            // The RSVP endpoint is a second way to test whether a guest link exists, so it shares
+            // the guard with the lookup above.
+            var guard = HttpContext.RequestServices?.GetService<GuestLinkGuard>();
+            var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+            if (guard?.IsBlocked(ip) == true) return TooManyLinkGuesses();
             guest = await db.Guests.FirstOrDefaultAsync(g =>
                 (g.Slug == req.GuestToken || g.Token == req.GuestToken) && g.InvitationId == inv.Id);
             if (guest is null)
+            {
+                guard?.RecordMiss(ip);
                 return BadRequest(new { error = "This invitation link is no longer valid" });
+            }
             if (response == RsvpResponse.Yes && req.PartySize > guest.MaxAttendees)
                 return BadRequest(new { error = $"Party size cannot exceed {guest.MaxAttendees}" });
         }
-        else if (response == RsvpResponse.Yes && inv.MaxAttendees > 0 && req.PartySize > inv.MaxAttendees)
+        else if (response == RsvpResponse.Yes && req.PartySize > AnonymousPartyCap(inv.MaxAttendees))
         {
-            return BadRequest(new { error = $"Party size cannot exceed {inv.MaxAttendees}" });
+            return BadRequest(new { error = $"Party size cannot exceed {AnonymousPartyCap(inv.MaxAttendees)}" });
         }
 
         // A declining guest brings zero attendees, regardless of what was submitted.
@@ -279,7 +314,7 @@ public class PublicController(AppDbContext db, MediaService media) : ControllerB
                 InvitationId = inv.Id,
                 GuestId = guest?.Id,
                 IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
-                UserAgent = Request.Headers.UserAgent.ToString()
+                UserAgent = Truncate(Request.Headers.UserAgent.ToString(), 512)
             };
             db.Rsvps.Add(rsvp);
         }
@@ -297,9 +332,9 @@ public class PublicController(AppDbContext db, MediaService media) : ControllerB
         rsvp.ContactName = guest is not null
             ? guest.Name
             : (string.IsNullOrEmpty(submittedName) ? null : submittedName);
-        rsvp.ContactEmail = req.ContactEmail;
-        rsvp.ContactPhone = req.ContactPhone;
-        rsvp.Message = req.Message;
+        rsvp.ContactEmail = Blank(req.ContactEmail);
+        rsvp.ContactPhone = Blank(req.ContactPhone);
+        rsvp.Message = Blank(req.Message);
 
         // Replace the per-attendee name rows with the latest submission.
         rsvp.Guests.Clear();
@@ -326,4 +361,52 @@ public class PublicController(AppDbContext db, MediaService media) : ControllerB
         await db.SaveChangesAsync();
         return Ok(new { ok = true, rsvpId = rsvp.Id });
     }
+
+    // ── RSVP input bounds ────────────────────────────────────
+    // The endpoint is anonymous, so every list and string is bounded here: oversized values used
+    // to reach the database and fail with a 500, and unbounded ones filled it.
+
+    /// <summary>Largest party any RSVP may bring, whatever the invitation says.</summary>
+    public const int AbsolutePartyCap = 100;
+    private const int MaxMessageLength = 4000;
+
+    /// <summary>
+    /// The party-size ceiling for an RSVP made without a personal link. A non-positive invitation
+    /// cap means "no per-RSVP limit" — but never more than <see cref="AbsolutePartyCap"/>.
+    /// </summary>
+    public static int AnonymousPartyCap(int invitationMax) =>
+        invitationMax > 0 ? Math.Min(invitationMax, AbsolutePartyCap) : AbsolutePartyCap;
+
+    /// <summary>A user-facing reason the payload is unacceptable, or null.</summary>
+    public static string? RsvpProblem(SubmitRsvpRequest req)
+    {
+        if (req.PartySize < 0 || req.PartySize > AbsolutePartyCap)
+            return $"Party size must be between 0 and {AbsolutePartyCap}";
+        var guests = req.Guests ?? [];
+        if (guests.Count > AbsolutePartyCap) return "Too many attendees in one reply";
+        if (req.ContactName is { Length: > 256 }) return "Name is too long";
+        if (req.ContactEmail is { Length: > 256 }) return "Email address is too long";
+        if (req.ContactPhone is { Length: > 64 }) return "Phone number is too long";
+        if (req.Message is { Length: > MaxMessageLength }) return $"Message must be at most {MaxMessageLength} characters";
+        if (req.GuestToken is { Length: > 200 }) return "This invitation link is no longer valid";
+        foreach (var g in guests)
+        {
+            if (g is null || string.IsNullOrWhiteSpace(g.FullName)) return "Every attendee needs a name";
+            if (g.FullName.Length > 256) return "An attendee name is too long";
+            if (g.AgeGroup is { Length: > 32 } || g.MealPreference is { Length: > 128 }
+                || g.DietaryRestrictions is { Length: > 512 })
+                return "An attendee detail is too long";
+        }
+        return null;
+    }
+
+    private ObjectResult TooManyLinkGuesses()
+    {
+        Response.Headers.RetryAfter = ((int)GuestLinkGuard.Window.TotalSeconds).ToString();
+        return StatusCode(StatusCodes.Status429TooManyRequests,
+            new { error = "Too many attempts. Please wait a few minutes and try again." });
+    }
+
+    private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+    private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max];
 }

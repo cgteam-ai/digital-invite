@@ -12,4 +12,14 @@ public class MediaOptions
 
     /// <summary>WebP quality (0-100) used when re-encoding uploaded images.</summary>
     public int WebpQuality { get; set; } = 80;
+
+    /// <summary>
+    /// Largest image accepted, in decoded pixels (width × height), checked from the header before
+    /// decoding. 64 MP covers every phone camera's default output while keeping one decode well
+    /// inside the API container's memory.
+    /// </summary>
+    public long MaxImagePixels { get; set; } = 64_000_000;
+
+    /// <summary>Total stored bytes allowed per invitation.</summary>
+    public long MaxBytesPerInvitation { get; set; } = 500L * 1024 * 1024;   // 500 MB
 }

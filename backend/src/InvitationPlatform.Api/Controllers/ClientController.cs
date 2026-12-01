@@ -32,7 +32,7 @@ public class ClientController(AppDbContext db) : ControllerBase
         return Ok(new InvitationFull(
             inv.Id, inv.Slug, inv.Title, inv.Status.ToString(),
             inv.EventType, inv.EventDate, inv.MaxAttendees, inv.TemplateId,
-            inv.UpdatedAt, InvitationDataMapper.ToData(inv)));
+            inv.UpdatedAt, InvitationDataMapper.ToData(inv), ContentVersion: inv.ContentVersion));
     }
 
     [HttpPut("invitation")]
@@ -44,9 +44,28 @@ public class ClientController(AppDbContext db) : ControllerBase
             .FirstOrDefaultAsync(i => i.Id == CurrentInvitationId);
         if (inv is null) return NotFound();
 
+        if (req.Data is null) return BadRequest(new { error = "Invitation content is required" });
+        if (ContentVersioning.CheckStale(this, inv, req.ExpectedVersion) is { } stale) return stale;
+        var title = (req.Title ?? "").Trim();
+        if (title.Length is 0 or > 512) return BadRequest(new { error = "Title must be 1 to 512 characters" });
+
         // Preserve admin-managed fields: images, section enabled/disabled, custom sections
         var current = InvitationDataMapper.ToData(inv);
         var d = req.Data;
+
+        // A section the request leaves out is unchanged, never deleted: the couple's editor has
+        // no "remove section" action, so null can only mean an older or partial client — and
+        // treating it as a delete threw away the admin's images and layout for that section.
+        d.Cover     ??= current.Cover;
+        d.Countdown ??= current.Countdown;
+        d.Locations ??= current.Locations;
+        d.Gifts     ??= current.Gifts;
+        d.Rsvp      ??= current.Rsvp;
+        d.Gallery   ??= current.Gallery;
+        d.Timeline  ??= current.Timeline;
+        d.Families  ??= current.Families;
+        d.Memories  ??= current.Memories;
+        d.Music     ??= current.Music;
 
         if (d.Cover != null)
         {
@@ -72,15 +91,18 @@ public class ClientController(AppDbContext db) : ControllerBase
         {
             d.Rsvp.Image   = current.Rsvp?.Image;
             d.Rsvp.Enabled = current.Rsvp?.Enabled ?? true;
+            // The per-RSVP attendee cap is the Super Admin's decision (it bounds every guest's
+            // allowance and is enforced on every RSVP). ApplyData writes it to the invitation,
+            // so the couple's copy must never be the one that lands.
+            d.Rsvp.MaxPeople = inv.MaxAttendees;
         }
 
         d.CustomSections = current.CustomSections;
 
-        inv.Title = req.Title;
+        inv.Title = title;
         inv.UpdatedAt = DateTime.UtcNow;
         InvitationDataMapper.ApplyData(inv, d);
-        await db.SaveChangesAsync();
-        return Ok();
+        return await ContentVersioning.SaveAsync(this, db, inv);
     }
 
     // ── DASHBOARD ────────────────────────────────────────────
@@ -97,7 +119,10 @@ public class ClientController(AppDbContext db) : ControllerBase
         var rsvps = await db.Rsvps.Where(r => r.InvitationId == CurrentInvitationId).ToListAsync();
         var attending = rsvps.Count(r => r.Response == RsvpResponse.Yes);
         var declined  = rsvps.Count(r => r.Response == RsvpResponse.No);
-        var seats     = rsvps.Where(r => r.Response == RsvpResponse.Yes).Sum(r => r.PartySize);
+        // Summed as long: rows written before party sizes were bounded could overflow an int,
+        // which threw and took the whole dashboard down.
+        var seats     = (int)Math.Min(int.MaxValue,
+                            rsvps.Where(r => r.Response == RsvpResponse.Yes).Sum(r => (long)Math.Max(0, r.PartySize)));
         var rate      = rsvps.Count == 0 ? 0 : Math.Round(attending * 100.0 / rsvps.Count, 1);
 
         return Ok(new DashboardSummary(
@@ -174,6 +199,23 @@ public class ClientController(AppDbContext db) : ControllerBase
         return candidate;
     }
 
+    /// <summary>
+    /// Saves, reporting a guest-slug collision instead of throwing. Slugs are chosen in code but
+    /// guaranteed unique by the database; two couples saving the same name at the same instant
+    /// can both pick a free slug, and the second save loses the race.
+    /// </summary>
+    private async Task<bool> TrySaveWithSlugsAsync()
+    {
+        try { await db.SaveChangesAsync(); return true; }
+        catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("IX_guests_slug") == true)
+        {
+            return false;
+        }
+    }
+
+    private ConflictObjectResult SlugConflict() =>
+        Conflict(new { error = "Someone saved the same guest name at the same moment. Please try again." });
+
     [HttpGet("guests")]
     public async Task<IActionResult> ListGuests()
     {
@@ -207,7 +249,7 @@ public class ClientController(AppDbContext db) : ControllerBase
             Slug = await UniqueSlugAsync(name)
         };
         db.Guests.Add(guest);
-        await db.SaveChangesAsync();
+        if (!await TrySaveWithSlugsAsync()) return SlugConflict();
         return Ok(ToGuestDto(guest));
     }
 
@@ -300,7 +342,7 @@ public class ClientController(AppDbContext db) : ControllerBase
             }
         }
 
-        await db.SaveChangesAsync();
+        if (!await TrySaveWithSlugsAsync()) return SlugConflict();
         return Ok(new ImportGuestsResult(created, updated, failed));
     }
 
@@ -334,7 +376,7 @@ public class ClientController(AppDbContext db) : ControllerBase
         if (slugMissing || slugStale)
             guest.Slug = await UniqueSlugAsync(name, guest.Id);
         guest.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync();
+        if (!await TrySaveWithSlugsAsync()) return SlugConflict();
         return Ok(ToGuestDto(guest));
     }
 
@@ -360,7 +402,7 @@ public class ClientController(AppDbContext db) : ControllerBase
         guest.Slug = await UniqueSlugAsync($"{guest.Name} {SlugHelper.RandomSuffix()}", guest.Id);
         guest.Token = NewGuestToken();
         guest.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync();
+        if (!await TrySaveWithSlugsAsync()) return SlugConflict();
         return Ok(ToGuestDto(guest));
     }
 }

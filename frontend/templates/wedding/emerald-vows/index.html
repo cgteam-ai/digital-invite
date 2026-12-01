@@ -202,7 +202,7 @@
 <main id="app"></main>
 
 <script src="../../../shared/demo-data.js"></script>
-<script src="../../../shared/invitation-core.js"></script>
+<script src="../../../shared/invitation-core.js?v=2026120101"></script>
 <script src="../../../shared/invitation-music.js?v=2026112601" defer></script>
 <script src="../../../shared/rsvp-guest-picker.js" defer></script>
 <script>
@@ -399,7 +399,7 @@ function notes(data) {
       <p class="small">Memories</p>
       <h3>${esc(m.title || 'Share your memories')}</h3>
       ${m.description ? `<p>${I.nl2br(m.description)}</p>` : ''}
-      <p><a class="btn-sm" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.buttonText || 'Share photos')}</a></p>
+      <p><a class="btn-sm" href="${esc(InviteSafety.safeHref(m.url))}" target="_blank" rel="noopener">${esc(m.buttonText || 'Share photos')}</a></p>
     </div>`);
   if (!cards.length) return '';
   return `<section class="sec" style="padding-top:0"><div class="wrap"><div class="notes">${cards.join('')}</div></div></section>`;

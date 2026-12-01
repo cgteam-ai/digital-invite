@@ -191,7 +191,7 @@
 <main id="app"></main>
 
 <script src="../../../shared/demo-data.js"></script>
-<script src="../../../shared/invitation-core.js"></script>
+<script src="../../../shared/invitation-core.js?v=2026120101"></script>
 <script src="../../../shared/invitation-music.js?v=2026112601" defer></script>
 <script src="../../../shared/rsvp-guest-picker.js" defer></script>
 <script>
@@ -315,7 +315,7 @@ function build(data) {
   const mem = m.enabled !== false && m.url;
   if (gifts || mem) ch.push([gifts ? (gf.title || 'Gifts') : (m.title || 'Memories'), `
     ${gifts ? `<div ${R('note')}>${gf.description ? `<p class="intro">${I.nl2br(gf.description)}</p>` : ''}<div style="margin-top:10px">${accounts.map(x => `<div class="acct"><span><b>${esc(x.bank || 'Account')}</b> · ${esc(x.account)}</span><button type="button" class="copy" data-copy="${esc(x.account)}">Copy</button></div>`).join('')}</div></div>` : ''}
-    ${mem ? `<div ${R('note')}>${gifts ? `<h3>${esc(m.title || 'Share your photos')}</h3>` : ''}${m.description ? `<p>${I.nl2br(m.description)}</p>` : ''}<p style="margin-top:14px"><a class="btn-o" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.buttonText || 'Open the album')}</a></p></div>` : ''}`, { img: gf.image }]);
+    ${mem ? `<div ${R('note')}>${gifts ? `<h3>${esc(m.title || 'Share your photos')}</h3>` : ''}${m.description ? `<p>${I.nl2br(m.description)}</p>` : ''}<p style="margin-top:14px"><a class="btn-o" href="${esc(InviteSafety.safeHref(m.url))}" target="_blank" rel="noopener">${esc(m.buttonText || 'Open the album')}</a></p></div>` : ''}`, { img: gf.image }]);
 
   if (r.enabled !== false) ch.push([r.title || 'Will you be there?', `
     ${r.description ? `<p ${R('rsvp-intro')}>${I.nl2br(r.description)}</p>` : ''}

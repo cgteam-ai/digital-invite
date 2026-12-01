@@ -60,4 +60,15 @@ public class LocalFileStorage : IFileStorage
 
     public Task<bool> ExistsAsync(string relativePath, CancellationToken ct = default)
         => Task.FromResult(File.Exists(Resolve(relativePath)));
+
+    public Task DeleteFolderAsync(string relativePath, CancellationToken ct = default)
+    {
+        var full = Resolve(relativePath).TrimEnd(Path.DirectorySeparatorChar);
+        // Never the root itself: Resolve() guarantees "under the root", and an empty relative
+        // path would otherwise resolve to the root and wipe every invitation's media.
+        if (string.IsNullOrWhiteSpace(relativePath) || full.Length <= _root.TrimEnd(Path.DirectorySeparatorChar).Length)
+            throw new InvalidOperationException("Refusing to delete the storage root.");
+        if (Directory.Exists(full)) Directory.Delete(full, recursive: true);
+        return Task.CompletedTask;
+    }
 }

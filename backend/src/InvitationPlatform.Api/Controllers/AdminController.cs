@@ -4,6 +4,7 @@ using System.Text.Json;
 using InvitationPlatform.Api.Dtos;
 using InvitationPlatform.Api.Services;
 using InvitationPlatform.Api.Services.Email;
+using InvitationPlatform.Api.Services.Media;
 using InvitationPlatform.Domain.Entities;
 using InvitationPlatform.Domain.Enums;
 using InvitationPlatform.Infrastructure.Data;
@@ -23,6 +24,17 @@ public class AdminController(AppDbContext db) : ControllerBase
 {
     private Guid CurrentAdminId =>
         Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
+    /// <summary>The team-change log (see AuditLogger). Resolved per request; absent in unit tests that do not supply it.</summary>
+    private AuditLogger? Audit => HttpContext?.RequestServices?.GetService<AuditLogger>();
+
+    /// <summary>For creations, whose new id only exists once the row is saved.</summary>
+    private async Task LogAfterAsync(string action, string entityType, Guid? entityId, Guid? invitationId, object? details)
+    {
+        if (Audit is not { } audit) return;
+        audit.Add(action, entityType, entityId, invitationId, details);
+        await db.SaveChangesAsync();
+    }
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -58,6 +70,7 @@ public class AdminController(AppDbContext db) : ControllerBase
         };
         db.Templates.Add(t);
         await db.SaveChangesAsync();
+        await LogAfterAsync("template.create", "template", t.Id, null, new { t.Name });
         return Ok(new { id = t.Id });
     }
 
@@ -72,6 +85,7 @@ public class AdminController(AppDbContext db) : ControllerBase
         t.IsActive = req.IsActive;
         if (!string.IsNullOrWhiteSpace(req.EventType)) t.EventType = req.EventType.Trim();
         t.Data = JsonSerializer.Serialize(req.Data, Json);
+        Audit?.Add("template.update", "template", t.Id, details: new { t.Name, t.IsActive });
         await db.SaveChangesAsync();
         return Ok();
     }
@@ -83,6 +97,7 @@ public class AdminController(AppDbContext db) : ControllerBase
         if (t is null) return NotFound();
         if (t.IsBuiltin) return BadRequest(new { error = "Cannot delete built-in templates" });
         db.Templates.Remove(t);
+        Audit?.Add("template.delete", "template", t.Id, details: new { t.Name });
         await db.SaveChangesAsync();
         return NoContent();
     }
@@ -119,12 +134,14 @@ public class AdminController(AppDbContext db) : ControllerBase
             inv.Id, inv.Slug, inv.Title, inv.Status.ToString(),
             inv.EventType, inv.EventDate, inv.MaxAttendees, inv.TemplateId,
             inv.UpdatedAt, InvitationDataMapper.ToData(inv),
-            inv.PublicToken, inv.SeatingEnabled));
+            inv.PublicToken, inv.SeatingEnabled, inv.ContentVersion));
     }
 
     [HttpPost("invitations")]
     public async Task<IActionResult> CreateInvitation([FromBody] CreateInvitationRequest req)
     {
+        if (!IsValidSlug(req.Slug))
+            return BadRequest(new { error = SlugRule });
         if (await db.Invitations.AnyAsync(i => i.Slug == req.Slug))
             return Conflict(new { error = "Slug already exists" });
 
@@ -144,6 +161,7 @@ public class AdminController(AppDbContext db) : ControllerBase
         InvitationDataMapper.ApplyData(inv, req.Data);
         db.Invitations.Add(inv);
         await db.SaveChangesAsync();
+        await LogAfterAsync("invitation.create", "invitation", inv.Id, inv.Id, new { inv.Slug, inv.Title });
         return Ok(new { id = inv.Id, slug = inv.Slug });
     }
 
@@ -155,7 +173,12 @@ public class AdminController(AppDbContext db) : ControllerBase
             .Include(i => i.Sections).ThenInclude(s => s.GiftAccounts)
             .FirstOrDefaultAsync(i => i.Id == id);
         if (inv is null) return NotFound();
+        if (ContentVersioning.CheckStale(this, inv, req.ExpectedVersion) is { } stale) return stale;
 
+        // Validated only when it changes, so an invitation saved before the rule existed can
+        // still be edited without being forced onto a new public address.
+        if (inv.Slug != req.Slug && !IsValidSlug(req.Slug))
+            return BadRequest(new { error = SlugRule });
         if (inv.Slug != req.Slug && await db.Invitations.AnyAsync(i => i.Slug == req.Slug))
             return Conflict(new { error = "Slug already taken" });
 
@@ -172,8 +195,8 @@ public class AdminController(AppDbContext db) : ControllerBase
         if (req.SeatingEnabled.HasValue) inv.SeatingEnabled = req.SeatingEnabled.Value;
         inv.UpdatedAt = DateTime.UtcNow;
         InvitationDataMapper.ApplyData(inv, req.Data);
-        await db.SaveChangesAsync();
-        return Ok();
+        Audit?.Add("invitation.update", "invitation", inv.Id, inv.Id, new { inv.Slug, inv.Title, Status = inv.Status.ToString(), inv.MaxAttendees, inv.SeatingEnabled });
+        return await ContentVersioning.SaveAsync(this, db, inv);
     }
 
     [HttpPost("invitations/{id}/publish")]
@@ -184,6 +207,7 @@ public class AdminController(AppDbContext db) : ControllerBase
         inv.Status = InvitationStatus.Published;
         inv.PublishedAt = DateTime.UtcNow;
         inv.UpdatedAt = DateTime.UtcNow;
+        Audit?.Add("invitation.publish", "invitation", inv.Id, inv.Id, new { inv.Slug });
         await db.SaveChangesAsync();
         return Ok();
     }
@@ -195,17 +219,55 @@ public class AdminController(AppDbContext db) : ControllerBase
         if (inv is null) return NotFound();
         inv.Status = InvitationStatus.Draft;
         inv.UpdatedAt = DateTime.UtcNow;
+        Audit?.Add("invitation.unpublish", "invitation", inv.Id, inv.Id, new { inv.Slug });
         await db.SaveChangesAsync();
         return Ok();
     }
 
     [HttpDelete("invitations/{id}")]
-    public async Task<IActionResult> DeleteInvitation(Guid id)
+    public async Task<IActionResult> DeleteInvitation(Guid id, [FromServices] MediaService media)
     {
         var inv = await db.Invitations.FindAsync(id);
         if (inv is null) return NotFound();
-        db.Invitations.Remove(inv);
-        await db.SaveChangesAsync();
+
+        // The invitation points at one of its own uploads (the seating plan) and the uploads point
+        // back at the invitation. If both are loaded, EF refuses to order that delete ("circular
+        // dependency"), so the link is cleared first — in the same transaction, so a failed delete
+        // leaves the seating map exactly as it was. The execution strategy is required for a
+        // transaction because connections retry on transient failures (see Program.cs).
+        async Task DeleteAsync()
+        {
+            if (inv.SeatingMapMediaId is not null)
+            {
+                inv.SeatingMapMediaId = null;
+                await db.SaveChangesAsync();
+            }
+            db.Invitations.Remove(inv);
+            // Not linked to the invitation row (it is being deleted); the id is kept in EntityId.
+            Audit?.Add("invitation.delete", "invitation", inv.Id, null, new { inv.Slug, inv.Title });
+            await db.SaveChangesAsync();
+        }
+
+        if (db.Database.IsRelational())
+            await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                await using var tx = await db.Database.BeginTransactionAsync();
+                await DeleteAsync();
+                await tx.CommitAsync();
+            });
+        else
+            await DeleteAsync();   // the unit tests' in-memory provider has no transactions
+        // The database cascade removes the media ROWS; the files are ours to remove. Without this
+        // a deleted couple's photos stayed on disk indefinitely. After the commit, so a failed
+        // delete never leaves rows pointing at files that are gone.
+        try { await media.DeleteAllFilesAsync(id); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The invitation is gone either way; a stuck file is a housekeeping problem, not the
+            // admin's, so it is logged rather than turned into an error for a delete that worked.
+            HttpContext.RequestServices.GetRequiredService<ILogger<AdminController>>()
+                .LogWarning(ex, "Could not remove media files of deleted invitation {Id}", id);
+        }
         return NoContent();
     }
 
@@ -230,8 +292,8 @@ public class AdminController(AppDbContext db) : ControllerBase
             return BadRequest(new { error = "Provide at least an email address or a phone number" });
         if (email is not null && !ContactHelper.IsValidEmail(email))
             return BadRequest(new { error = "Please enter a valid email address" });
-        if (req.Password.Length < 6)
-            return BadRequest(new { error = "Password must be at least 6 characters" });
+        if (string.IsNullOrEmpty(req.Password) || req.Password.Length < AuthController.MinPasswordLength)
+            return BadRequest(new { error = $"Password must be at least {AuthController.MinPasswordLength} characters" });
 
         if (await db.ClientAccounts.AnyAsync(c => c.InvitationId == req.InvitationId))
             return Conflict(new { error = "This invitation already has a client account" });
@@ -252,6 +314,7 @@ public class AdminController(AppDbContext db) : ControllerBase
         };
         db.ClientAccounts.Add(client);
         await db.SaveChangesAsync();
+        await LogAfterAsync("client.create", "client", client.Id, client.InvitationId, new { hasEmail = client.Email != null, hasPhone = client.Phone != null });
         return Ok(new { id = client.Id });
     }
 
@@ -295,6 +358,7 @@ public class AdminController(AppDbContext db) : ControllerBase
             client.MustChangePassword = true;
         }
 
+        Audit?.Add("client.credentials", "client", client.Id, client.InvitationId, new { emailChanged = req.NewEmail is not null, phoneChanged = req.NewPhone is not null, passwordReset = !string.IsNullOrWhiteSpace(req.NewPassword) });
         await db.SaveChangesAsync();
         return Ok(new { ok = true });
     }
@@ -328,6 +392,11 @@ public class AdminController(AppDbContext db) : ControllerBase
     [HttpPut("landing-settings")]
     public async Task<IActionResult> UpdateLandingSettings([FromBody] LandingSettingsDto req, CancellationToken ct)
     {
+        // The column limits; exceeding one used to surface as a 500.
+        if (Over(req.CompanyEmail, 256) || Over(req.PhoneNumber, 64) || Over(req.WhatsAppNumber, 64)
+            || Over(req.CompanyAddress, 512) || Over(req.InstagramUrl, 512) || Over(req.FacebookUrl, 512)
+            || Over(req.TikTokUrl, 512) || Over(req.PinterestUrl, 512) || Over(req.MapEmbedUrl, 1024))
+            return BadRequest(new { error = "One of the fields is too long." });
         var s = await db.LandingSettings.OrderBy(x => x.UpdatedAt).FirstOrDefaultAsync(ct);
         if (s is null)
         {
@@ -335,6 +404,7 @@ public class AdminController(AppDbContext db) : ControllerBase
             db.LandingSettings.Add(s);
         }
         LandingSettingsMapper.Apply(s, req);
+        Audit?.Add("landing.update", "landing", null);
         await db.SaveChangesAsync(ct);
         return Ok(LandingSettingsMapper.ToDto(s));
     }
@@ -409,6 +479,35 @@ public class AdminController(AppDbContext db) : ControllerBase
         await db.SaveChangesAsync(ct);
         return Ok(new { ok = true, cleared = unread.Count });
     }
+
+    // ── ACTIVITY (team change log) ───────────────────────────
+    /// <summary>Most recent team actions, newest first; optionally for one invitation.</summary>
+    [HttpGet("audit")]
+    public async Task<IActionResult> ListAudit([FromQuery] Guid? invitationId, [FromQuery] int take = 200, CancellationToken ct = default)
+    {
+        take = Math.Clamp(take, 1, 500);
+        var q = db.AuditLog.AsNoTracking().AsQueryable();
+        if (invitationId is { } inv) q = q.Where(a => a.InvitationId == inv || a.EntityId == inv);
+        var rows = await q.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id).Take(take)
+            .Select(a => new AuditEntryDto(a.Id, a.CreatedAt, a.Action, a.EntityType, a.EntityId, a.InvitationId,
+                a.Invitation != null ? a.Invitation.Title : null,
+                a.Admin != null ? a.Admin.FullName : null, a.Admin != null ? a.Admin.Email : null,
+                a.Details, a.IpAddress))
+            .ToListAsync(ct);
+        return Ok(rows);
+    }
+
+    private static bool Over(string? s, int max) => s is not null && s.Trim().Length > max;
+
+    private const string SlugRule = "The address may only use letters, numbers and - . _ ~ (at most 256 characters).";
+
+    /// <summary>
+    /// Same character class the /invite and page rewrites accept, so every slug saved is one the
+    /// public URL can actually reach.
+    /// </summary>
+    public static bool IsValidSlug(string? slug) =>
+        !string.IsNullOrEmpty(slug) && slug.Length <= 256 && slug.Trim('.').Length > 0
+        && slug.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_' or '~');
 
     private static string RandomHex(int bytes)
     {

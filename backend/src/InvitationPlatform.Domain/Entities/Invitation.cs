@@ -73,6 +73,14 @@ public class Invitation
     public DateTime UpdatedAt { get; set; }
     public DateTime? PublishedAt { get; set; }
 
+    /// <summary>
+    /// Incremented by every save of the invitation's CONTENT (admin editor or couple's editor),
+    /// and only by those. A save must name the version it was made from; a stale one is refused
+    /// instead of silently overwriting the other person's edits. Seating, publishing and other
+    /// row updates leave it alone, so they never cause a false conflict.
+    /// </summary>
+    public int ContentVersion { get; set; }
+
     // Navigation
     public AdminAccount CreatedByAdmin { get; set; } = null!;
     public Template? Template { get; set; }

@@ -418,10 +418,10 @@ looks nothing like a host-filtering problem — the application log shows a clea
 weakens nothing: an outside request cannot arrive with `Host: localhost`, because Caddy
 matches the real hostname first and nginx forwards it unchanged.
 
-**7 — Consider HSTS**, but not immediately. Once the certificate has been renewing cleanly for a
-week or two, uncomment the `Strict-Transport-Security` header in the `Caddyfile`. Browsers cache
-it for its full `max-age`, so enabling it early means a TLS problem locks visitors out of a site
-you cannot quickly fix.
+**7 — HSTS is on.** The `Caddyfile` sends `Strict-Transport-Security: max-age=31536000` (one
+year, without `includeSubDomains` or `preload`, which are hard to undo). Browsers cache it for the
+full `max-age`, so a broken certificate would lock returning visitors out until it is fixed: if
+you ever move the site to a host where TLS is not yet working, remove the header there first.
 
 ---
 
@@ -515,7 +515,10 @@ but `:latest` **only** on the default branch. A build from `release` publishes `
 `:latest`. Pointing beta at `:latest` would run production's image against beta's code.
 
 **2 — Deploy.** Actions → *Deploy* → pick `beta` or `production` → Run. Leave `ref` blank and it
-uses that target's branch (`release` / `main`). `backup_first` defaults on; leave it on.
+uses that target's branch (`release` / `main`). `backup_first` defaults on; leave it on. It
+writes `~/backups/pre-deploy-<stamp>.sql.gz` (newest 10 kept) and, since uploaded photos and
+music live outside the database, `~/backups/pre-deploy-media-<stamp>.tar.gz` (newest 3 kept).
+Both sit on the same server, so copy them somewhere else now and then.
 
 Migrations run automatically on boot, and this project has no down-migration path.
 

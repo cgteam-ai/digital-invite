@@ -235,14 +235,22 @@ el('q').addEventListener('input', () => {
     return;
   }
   el('hint').textContent = 'Searching…';
-  debounce = setTimeout(() => runSearch(raw), 220);
+  // Wait for a pause in typing. At the venue many guests share one Wi-Fi address and the lookup
+  // is rate limited per address, so every request saved here is room for another guest.
+  debounce = setTimeout(() => runSearch(raw), 400);
 });
+
+// Answers already fetched on this page, by lower-cased query: retyping or deleting back to an
+// earlier query costs no request.
+const searchCache = new Map();
 
 async function runSearch(query) {
   const mySeq = ++searchSeq;
+  const key = query.toLowerCase();
   let data;
   try {
-    data = await get('/search?q=' + encodeURIComponent(query));
+    data = searchCache.get(key) || await get('/search?q=' + encodeURIComponent(query));
+    searchCache.set(key, data);
   } catch (e) {
     if (mySeq !== searchSeq) return;
     el('results').innerHTML = '';

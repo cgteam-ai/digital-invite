@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.RateLimiting;
 using InvitationPlatform.Api.Auth;
+using InvitationPlatform.Api.Services;
 using InvitationPlatform.Api.Services.Email;
 using InvitationPlatform.Api.Services.Media;
 using InvitationPlatform.Api.Services.Seeding;
@@ -125,6 +126,30 @@ builder.Services
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
             ClockSkew = TimeSpan.FromSeconds(30)
         };
+        // A valid signature only proves we issued the token. Re-check the account so that
+        // deactivation and password changes/resets end existing sessions immediately.
+        opt.Events = new JwtBearerEvents
+        {
+            // Browsers sign in with an HttpOnly cookie (see AuthCookies); API clients keep using
+            // the Authorization header, which wins when both are present.
+            OnMessageReceived = ctx =>
+            {
+                if (!string.IsNullOrEmpty(ctx.Request.Headers.Authorization)) return Task.CompletedTask;
+                var name = AuthCookies.ForPath(ctx.Request.Path);
+                if (name is not null && ctx.Request.Cookies.TryGetValue(name, out var token) && !string.IsNullOrEmpty(token))
+                {
+                    ctx.Token = token;
+                    ctx.HttpContext.Items[AuthCookies.ViaCookieItem] = true;
+                }
+                return Task.CompletedTask;
+            },
+            OnTokenValidated = async ctx =>
+            {
+                var db = ctx.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                var reason = await SessionValidator.ValidateAsync(ctx.Principal!, db, ctx.HttpContext.RequestAborted);
+                if (reason is not null) ctx.Fail(reason);
+            }
+        };
     });
 builder.Services.AddAuthorization();
 
@@ -172,34 +197,56 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 });
 
 // ── Rate limiting ────────────────────────────────────────────────────
-// Only the anonymous seating lookup carries a policy. A global limiter is the wrong shape: one
-// invitation page pulls dozens of images from /api/public/media, so a budget large enough for
-// that would be useless against someone harvesting a guest list.
+// Per-endpoint policies only (see RateLimitPolicies for each budget and why). A global limiter
+// is the wrong shape: one invitation page pulls dozens of images from /api/public/media, so a
+// budget large enough for that would be useless against someone guessing passwords.
+builder.Services.AddSingleton<GuestLinkGuard>();
+
+// ── Team activity log + retention of personal data (privacy policy, section 6) ──
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AuditLogger>();
+builder.Services.Configure<RetentionOptions>(builder.Configuration.GetSection("Retention"));
+builder.Services.AddHostedService<RetentionService>();
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-    o.AddPolicy(RateLimitPolicies.SeatingLookup, http => RateLimitPartition.GetFixedWindowLimiter(
+    static void PerIp(RateLimiterOptions o, string policy, int permits, TimeSpan window) =>
+        o.AddPolicy(policy, http => RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = window, QueueLimit = 0 }));
+
+    // Find-my-table at the venue. Many guests arrive at once through ONE address (the venue
+    // Wi-Fi, or a carrier's shared mobile address) and each makes ~4 requests, so a flat 30 a
+    // minute turned guests away. A token bucket per address: a burst of 120 for the arrival rush,
+    // refilled at 120 a minute — about 30 guests a minute through a single address, sustained.
+    // Scraping is still slowed to the same rate, and the couple can revoke a leaked link.
+    o.AddPolicy(RateLimitPolicies.SeatingLookup, http => RateLimitPartition.GetTokenBucketLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions
+        _ => new TokenBucketRateLimiterOptions
         {
-            // Sustained ~1 request every 2 seconds. A guest looking themselves up needs two or
-            // three; harvesting a 200-name list needs hundreds.
-            PermitLimit = 30,
-            Window = TimeSpan.FromMinutes(1),
-            QueueLimit = 0
+            TokenLimit = 120,
+            TokensPerPeriod = 30,
+            ReplenishmentPeriod = TimeSpan.FromSeconds(15),
+            QueueLimit = 0,
+            AutoReplenishment = true
         }));
+    PerIp(o, RateLimitPolicies.Auth, 10, TimeSpan.FromMinutes(5));
+    PerIp(o, RateLimitPolicies.PublicWrite, 20, TimeSpan.FromMinutes(1));
+    PerIp(o, RateLimitPolicies.DemoRequest, 5, TimeSpan.FromMinutes(10));
 
     o.OnRejected = async (ctx, ct) =>
     {
-        ctx.HttpContext.Response.Headers.RetryAfter = "60";
+        var retryAfter = ctx.Lease.TryGetMetadata(MetadataName.RetryAfter, out var ra)
+            ? (int)Math.Ceiling(ra.TotalSeconds) : 60;
+        ctx.HttpContext.Response.Headers.RetryAfter = retryAfter.ToString();
         ctx.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>()
             .CreateLogger("RateLimiter")
-            .LogWarning("Seating lookup rate limit hit on {Path} by {Ip}",
+            .LogWarning("Rate limit hit on {Path} by {Ip}",
                 ctx.HttpContext.Request.Path,
                 ctx.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown");
         await ctx.HttpContext.Response.WriteAsJsonAsync(
-            new { error = "Too many lookups. Please wait a minute and try again." }, ct);
+            new { error = "Too many attempts. Please wait a few minutes and try again." }, ct);
     };
 });
 
@@ -300,6 +347,35 @@ app.UseCors("Frontend");
 // on PublicSeatingController is visible to it.
 app.UseRateLimiter();
 app.UseAuthentication();
+// Cross-site request forgery: a write authenticated by the cookie must carry the X-CSRF header,
+// which only this origin's own pages can send (see AuthCookies).
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Items.ContainsKey(AuthCookies.ViaCookieItem)
+        && !HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method)
+        && !HttpMethods.IsOptions(ctx.Request.Method)
+        && ctx.Request.Headers[AuthCookies.CsrfHeader] != "1")
+    {
+        ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await ctx.Response.WriteAsJsonAsync(new { error = "Missing request header. Please reload the page." });
+        return;
+    }
+    await next();
+});
+// A client whose password was set by an admin must replace it before doing anything else. The
+// dashboard already enforces this; this makes the API enforce it too, so a token issued with a
+// pending change cannot be used directly against the client endpoints.
+app.Use(async (ctx, next) =>
+{
+    if (ctx.User.HasClaim(JwtTokenService.MustChangePasswordClaim, "true")
+        && ctx.Request.Path.StartsWithSegments("/api/client"))
+    {
+        ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await ctx.Response.WriteAsJsonAsync(new { error = "Please change your password first." });
+        return;
+    }
+    await next();
+});
 app.UseAuthorization();
 app.MapControllers();
 

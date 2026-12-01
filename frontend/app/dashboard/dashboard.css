@@ -1,0 +1,348 @@
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --gold: #c9a96e; --gold-light: #e8d5b0; --gold-dark: #9a7a4a;
+    --bg: #0e0c0b; --panel: #181513; --panel-2: #221d19;
+    --border: rgba(201,169,110,.18); --border-strong: rgba(201,169,110,.4);
+    --white: #ffffff; --text: rgba(255,255,255,.85); --muted: rgba(255,255,255,.5);
+    --danger: #d96666; --success: #6ed68a; --warn: #e0b96e;
+  }
+  html, body { background: var(--bg); color: var(--text); font-family: 'Jost', sans-serif; min-height: 100vh; }
+
+  /* ── LOGIN / CHANGE-PW ─────────────────────────────── */
+  .overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: var(--bg); }
+  .overlay.hidden { display: none; }
+  .card { width: 90%; max-width: 400px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 2.8rem 2.2rem; text-align: center; }
+  .card h1 { font-family: 'Cormorant Garamond', serif; font-size: 2rem; font-weight: 300; color: var(--gold); margin-bottom: .25rem; }
+  .card p.sub { font-size: .8rem; color: var(--muted); margin-bottom: 1.8rem; line-height: 1.6; }
+  .card input { width: 100%; padding: .8rem 1rem; background: rgba(255,255,255,.05); border: 1px solid var(--border); border-radius: 4px; color: var(--white); font-size: .9rem; outline: none; margin-bottom: .9rem; font-family: inherit; }
+  .card input:focus { border-color: var(--gold); }
+  .card button.primary { width: 100%; padding: .85rem; background: linear-gradient(135deg, var(--gold-dark), var(--gold)); border: none; border-radius: 4px; color: var(--bg); font-family: inherit; font-size: .75rem; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; margin-top: .25rem; }
+  .card button:disabled { opacity: .5; cursor: default; }
+  .card .err { color: var(--danger); font-size: .75rem; margin-bottom: .6rem; min-height: 1em; }
+  .card .legal-line { margin-top: 1.2rem; font-size: .75rem; line-height: 1.5; color: var(--muted); }
+  .card .legal-line a { color: inherit; }
+
+  /* ── TOPBAR ────────────────────────────────────────── */
+  #app { display: none; flex-direction: column; min-height: 100vh; }
+  #app.visible { display: flex; }
+  .topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; padding: .9rem 1.6rem; background: var(--panel); border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 10px; }
+  .topbar .brand { font-family: 'Cormorant Garamond', serif; font-size: 1.4rem; font-weight: 300; color: var(--gold); }
+  .topbar .brand span { font-family: 'Jost', sans-serif; font-size: .65rem; font-weight: 400; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; display: block; margin-top: -2px; }
+  .topbar .right { display: flex; align-items: center; gap: 14px; }
+  .topbar .user { font-size: .75rem; color: var(--muted); }
+  .topbar .user strong { color: var(--gold-light); font-weight: 500; }
+  .btn-sm { padding: .4rem .9rem; background: transparent; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font-family: inherit; font-size: .7rem; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; transition: all .2s; }
+  .btn-sm:hover { border-color: var(--gold); color: var(--gold); }
+
+  /* ── MAIN ──────────────────────────────────────────── */
+  main { flex: 1; padding: 2rem 1.6rem; max-width: 1100px; width: 100%; margin: 0 auto; }
+
+  /* ── INVITATION BANNER ─────────────────────────────── */
+  .inv-banner { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 1.6rem 2rem; margin-bottom: 2rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+  .inv-banner .titles h2 { font-family: 'Cormorant Garamond', serif; font-size: 1.8rem; font-weight: 300; color: var(--gold-light); }
+  .inv-banner .titles p { font-size: .78rem; color: var(--muted); margin-top: .25rem; }
+  .inv-banner .actions { display: flex; gap: 8px; }
+  .btn-view { padding: .55rem 1.2rem; background: linear-gradient(135deg, var(--gold-dark), var(--gold)); border: none; border-radius: 4px; color: var(--bg); font-family: inherit; font-size: .7rem; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; text-decoration: none; }
+
+  /* ── STAT CARDS ────────────────────────────────────── */
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+  .stat-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 1.2rem 1rem; text-align: center; }
+  .stat-card .val { font-family: 'Cormorant Garamond', serif; font-size: 2.4rem; font-weight: 400; color: var(--gold); line-height: 1; }
+  .stat-card .lbl { font-size: .65rem; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-top: .4rem; }
+  .stat-card.green .val { color: var(--success); }
+  .stat-card.red .val { color: var(--danger); }
+  .stat-card.warn .val { color: var(--warn); }
+
+  /* ── RSVP TABLE ────────────────────────────────────── */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap; gap: 8px; }
+  .section-header h3 { font-family: 'Cormorant Garamond', serif; font-size: 1.3rem; font-weight: 300; color: var(--gold-light); }
+  .filter-tabs { display: flex; gap: 4px; }
+  .filter-tab { padding: .35rem .8rem; background: transparent; border: 1px solid transparent; border-radius: 4px; color: var(--muted); cursor: pointer; font-family: inherit; font-size: .68rem; letter-spacing: 1.5px; text-transform: uppercase; transition: all .2s; }
+  .filter-tab:hover { color: var(--text); }
+  .filter-tab.active { background: rgba(201,169,110,.1); color: var(--gold-light); border-color: var(--border); }
+
+  .search-bar { margin-bottom: 1rem; }
+  .search-bar input { width: 100%; max-width: 360px; padding: .6rem .9rem; background: rgba(255,255,255,.04); border: 1px solid var(--border); border-radius: 4px; color: var(--white); font-size: .82rem; outline: none; font-family: inherit; }
+  .search-bar input:focus { border-color: var(--gold); }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+  thead th { padding: .65rem 1rem; text-align: left; font-size: .62rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); white-space: nowrap; }
+  tbody tr { border-bottom: 1px solid rgba(255,255,255,.04); transition: background .15s; }
+  tbody tr:hover { background: rgba(201,169,110,.04); }
+  tbody td { padding: .75rem 1rem; color: var(--text); vertical-align: top; }
+  .td-name { font-weight: 500; color: var(--white); }
+  .td-contact { font-size: .75rem; color: var(--muted); }
+  .badge { display: inline-block; padding: .2rem .6rem; border-radius: 3px; font-size: .62rem; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 600; }
+  .badge-yes { background: rgba(110,214,138,.12); color: var(--success); }
+  .badge-no { background: rgba(217,102,102,.12); color: var(--danger); }
+
+  .guests-list { margin-top: .4rem; display: flex; flex-direction: column; gap: .2rem; }
+  .guest-row { font-size: .72rem; color: var(--muted); }
+
+  .empty-state { text-align: center; padding: 4rem 2rem; color: var(--muted); }
+  .empty-state p { font-size: .9rem; }
+
+  /* ── CHANGE PASSWORD ───────────────────────────────── */
+  #changePwOverlay .card p.warn-text { color: var(--warn); font-size: .82rem; margin-bottom: 1.5rem; }
+
+  /* ── TOAST ─────────────────────────────────────────── */
+  #toast { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 999; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .toast-msg { padding: .7rem 1.2rem; background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; font-size: .8rem; color: var(--text); opacity: 0; transform: translateY(10px); transition: all .3s; max-width: 320px; }
+  .toast-msg.in { opacity: 1; transform: translateY(0); }
+  .toast-msg.err { border-color: var(--danger); color: var(--danger); }
+  .toast-msg.ok { border-color: var(--success); color: var(--success); }
+
+  /* ── TAB NAV ───────────────────────────────────────── */
+  .tabs-nav { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 1.8rem; }
+  .tab-btn { padding: .6rem 1.4rem; background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--muted); cursor: pointer; font-family: inherit; font-size: .72rem; letter-spacing: 2px; text-transform: uppercase; transition: all .2s; margin-bottom: -1px; }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+  /* ── EDIT FORM ──────────────────────────────────────── */
+  .edit-section { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 1.2rem; overflow: hidden; }
+  .edit-section-title { font-size: .72rem; letter-spacing: 3px; text-transform: uppercase; color: var(--gold); padding: .85rem 1.2rem; background: var(--panel-2); border-bottom: 1px solid var(--border); font-weight: 500; }
+  .edit-body { padding: 1.2rem; }
+  .edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .edit-field { display: flex; flex-direction: column; gap: 6px; }
+  .edit-field.full { grid-column: 1 / -1; }
+  .edit-field label { font-size: .62rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+  .edit-field input, .edit-field textarea { padding: .6rem .85rem; background: rgba(255,255,255,.04); border: 1px solid var(--border); border-radius: 4px; color: var(--white); font-family: inherit; font-size: .85rem; outline: none; resize: vertical; }
+  .edit-field input:focus, .edit-field textarea:focus { border-color: var(--gold); }
+  .edit-field textarea { min-height: 70px; }
+  .edit-item-card { background: rgba(255,255,255,.02); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; margin-bottom: .8rem; }
+  .edit-item-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: .8rem; }
+  .edit-item-label { font-size: .68rem; letter-spacing: 2px; text-transform: uppercase; color: var(--gold-light); }
+  .edit-remove-btn { padding: .28rem .65rem; background: transparent; border: 1px solid rgba(217,102,102,.4); border-radius: 4px; color: var(--danger); font-family: inherit; font-size: .62rem; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+  .edit-remove-btn:hover { background: rgba(217,102,102,.1); }
+  .edit-add-btn { width: 100%; padding: .65rem; background: transparent; border: 1px dashed rgba(201,169,110,.35); border-radius: 4px; color: var(--gold-light); font-family: inherit; font-size: .7rem; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; margin-top: .4rem; transition: all .2s; }
+  .edit-add-btn:hover { background: rgba(201,169,110,.06); border-color: var(--gold); }
+  .edit-footer { padding: 1.5rem 0 .5rem; display: flex; gap: 10px; align-items: center; }
+  .btn-save { padding: .7rem 2rem; background: linear-gradient(135deg, var(--gold-dark), var(--gold)); border: none; border-radius: 4px; color: var(--bg); font-family: inherit; font-size: .75rem; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; transition: opacity .2s; }
+  .btn-save:hover { opacity: .88; }
+  .btn-save:disabled { opacity: .5; cursor: default; }
+  .edit-note { font-size: .72rem; color: var(--muted); }
+
+  /* ── URL LINKS ─────────────────────────────────────────── */
+  .url-row { display: flex; align-items: stretch; background: rgba(255,255,255,.04); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; margin-bottom: 6px; }
+  .url-row input { flex: 1; background: transparent; border: none; color: var(--gold-light); font-family: monospace; font-size: .75rem; padding: .5rem .8rem; outline: none; min-width: 0; }
+  .url-row .copy-btn { flex-shrink: 0; border: none; border-left: 1px solid var(--border); padding: .5rem .9rem; background: transparent; color: var(--muted); cursor: pointer; font-family: inherit; font-size: .68rem; letter-spacing: 1.5px; text-transform: uppercase; transition: color .2s; }
+  .url-row .copy-btn:hover { color: var(--gold); }
+
+  /* ── GUEST LIST TABLE ──────────────────────────────────── */
+  #glTable td { vertical-align: middle; }
+  .gl-input { width: 100%; min-width: 130px; padding: .5rem .7rem; background: rgba(255,255,255,.04); border: 1px solid var(--border); border-radius: 4px; color: var(--white); font-family: inherit; font-size: .82rem; outline: none; transition: border-color .15s; }
+  .gl-input:focus { border-color: var(--gold); }
+  .gl-max { width: 4.5rem; min-width: 0; text-align: center; }
+  .gl-selected { text-align: center; color: var(--text); font-variant-numeric: tabular-nums; }
+  /* 200px here pushed the table 58px past its container, which clipped the delete button off the
+     right edge. The link is the column that can afford to shrink — there is a Copy button beside
+     it, so the full URL never needs to be readable in place. */
+  .gl-linkcell { min-width: 140px; max-width: 200px; }
+  #glTable th:nth-child(2), #glTable th:nth-child(3) { width: 1%; white-space: nowrap; }
+  .gl-actions { flex-wrap: wrap; }
+  .gl-link { width: 100%; padding: .5rem .7rem; background: rgba(255,255,255,.03); border: 1px solid var(--border); border-radius: 4px; color: var(--gold-light); font-family: monospace; font-size: .72rem; outline: none; cursor: pointer; }
+  .gl-link:focus { border-color: var(--gold); }
+  /* Row actions. Sized as real targets rather than the old .64rem buttons that wrapped into a
+     cramped block: 36px tall clears the usual minimum for a fingertip. */
+  .gl-actions { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+  .gl-act { min-height: 36px; min-width: 36px; padding: 0 .75rem; display: inline-flex;
+            align-items: center; justify-content: center; white-space: nowrap;
+            background: rgba(255,255,255,.03); border: 1px solid var(--border); border-radius: 5px;
+            color: var(--text); font-family: inherit; font-size: .7rem; letter-spacing: .5px;
+            cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+  .gl-act:hover { border-color: var(--gold); color: var(--gold); background: rgba(201,169,110,.08); }
+  .gl-act.icon { padding: 0; font-size: .95rem; line-height: 1; }
+  .gl-act.danger { color: var(--danger); border-color: rgba(217,102,102,.35); }
+  .gl-act.danger:hover { background: rgba(217,102,102,.12); border-color: var(--danger); color: var(--danger); }
+  .gl-act.save { border-color: var(--gold); color: var(--gold); background: rgba(201,169,110,.12); }
+
+  /* Name cell: the caret sits with the name it discloses. */
+  .gl-namecell { display: flex; align-items: center; gap: .35rem; }
+  .gl-namecell .gl-input { flex: 1; }
+  .badge-pending { background: rgba(255,255,255,.06); color: var(--muted); }
+  .gl-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  /* This file never defined a generic .hidden, yet both empty states ship with it and are
+     toggled through classList — so "No RSVPs found." and "No guests yet" have been permanently
+     visible. admin.html has the rule; adding it here fixes those too. */
+  .hidden { display: none !important; }
+
+  /* ── Seating ─────────────────────────────────────────────────────────── */
+  /* .btn-sm.danger is defined only as a descendant of .gl-actions, so it does not reach the
+     Regenerate button here. Scoped the same way rather than widening the original rule. */
+  #tab-seating .btn-sm.danger { border-color: var(--danger); color: var(--danger); }
+  .seat-toolbar { display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap; margin-bottom: 1.4rem; }
+  .seat-count-field { display: flex; flex-direction: column; gap: .3rem; }
+  .seat-count-field label { font-size: .62rem; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); }
+  .seat-count-field input { width: 90px; background: var(--panel-2); border: 1px solid var(--border); color: var(--text); padding: .5rem .6rem; border-radius: 4px; font-family: inherit; }
+  .seat-progress { font-size: .78rem; color: var(--muted); }
+  .seat-progress strong { color: var(--gold-light); font-weight: 400; }
+
+  .seat-warn { border: 1px solid var(--warn); background: rgba(224,185,110,.08); color: var(--warn);
+               padding: .7rem .9rem; border-radius: 6px; font-size: .78rem; margin-bottom: 1.2rem; }
+
+  /* QR card */
+  .seat-qr-card { display: flex; gap: 1.5rem; align-items: flex-start; flex-wrap: wrap;
+                  background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 1.2rem; margin-bottom: 1.6rem; }
+  .seat-qr-box { background: #fff; padding: 10px; border-radius: 6px; line-height: 0; }
+  .seat-qr-box svg { display: block; }
+  .seat-qr-side { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: .7rem; }
+
+  /* Seating controls, which live in the Guest List table. The per-person editor cannot be a
+     child of the guest's <tr> (a row cannot contain a row), so it is a sibling row whose single
+     cell spans every column, toggled with [hidden]. */
+  .seat-sub-label { font-size: .62rem; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); }
+  .gl-table-wrap { display: flex; align-items: center; gap: .35rem; }
+  .gl-table-na { color: var(--muted); font-size: .78rem; }
+  .gl-input.over-cap { border-color: var(--danger); color: var(--danger); }
+  .seat-caret { background: none; border: none; color: var(--gold); cursor: pointer; font-size: .9rem;
+                width: 22px; height: 22px; padding: 0; transition: transform .18s; flex-shrink: 0; }
+  .seat-caret.open { transform: rotate(90deg); }
+  .seat-caret-spacer { width: 22px; flex-shrink: 0; }
+  .gl-seats-row > td { background: var(--panel-2); border-bottom: 1px solid var(--border); }
+  .seat-hint { font-size: .68rem; color: var(--muted); margin: .5rem 0 0; }
+  .seat-select { background: var(--panel); border: 1px solid var(--border); color: var(--text);
+                 padding: .35rem .5rem; border-radius: 4px; font-family: inherit; font-size: .78rem; min-width: 110px; }
+  .seat-select.unseated { border-color: var(--warn); color: var(--warn); }
+  .seat-body { padding: .5rem .4rem .6rem 1.6rem; }
+  .seat-row { display: flex; align-items: center; gap: .6rem; padding: .3rem 0; flex-wrap: wrap; }
+  .seat-row-idx { font-size: .68rem; color: var(--muted); width: 70px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .seat-locked { flex: 1; min-width: 140px; font-size: .78rem; }
+  .seat-row input.seat-label { flex: 1; min-width: 140px; background: var(--panel); border: 1px solid var(--border);
+                               color: var(--text); padding: .3rem .5rem; border-radius: 4px; font-family: inherit; font-size: .78rem; }
+  .seat-row .seat-locked { flex: 1; min-width: 140px; font-size: .78rem; color: var(--muted); }
+
+  /* By-table filter */
+  .seat-tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .8rem; }
+  .seat-table-card { border: 1px solid var(--border); border-radius: 6px; padding: .8rem; background: var(--panel-2); }
+  .seat-table-card h4 { font-family: 'Cormorant Garamond', serif; font-weight: 300; color: var(--gold-light);
+                        margin: 0 0 .5rem; font-size: 1rem; }
+  .seat-table-card.empty { opacity: .45; }
+  .seat-table-card ul { list-style: none; margin: 0; padding: 0; }
+  .seat-table-card li { font-size: .78rem; padding: .16rem 0; color: var(--text); }
+  .seat-table-card .cap { font-size: .66rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; }
+
+  /* ── Venue seating map ─────────────────────────────────────────────────
+     The couple uploads the venue's table plan and taps each table on it. Markers are placed in
+     percentages of the picture, so they sit on the same table at any size. */
+  .map-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 1.2rem; margin-bottom: 1.6rem; }
+  .map-head { display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+  .map-head p { font-size: .78rem; color: var(--muted); line-height: 1.6; max-width: 560px; }
+  .map-switch { display: flex; align-items: center; gap: .55rem; font-size: .78rem; color: var(--text); cursor: pointer; user-select: none; }
+  .map-switch input { width: 16px; height: 16px; accent-color: var(--gold); cursor: pointer; }
+  .map-switch.off { opacity: .45; cursor: not-allowed; }
+  .map-actions { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: 1rem 0; }
+  .map-actions .spacer { flex: 1; }
+  .map-status { font-size: .72rem; color: var(--muted); }
+  .map-status.dirty { color: var(--warn); }
+  #tab-seating .map-actions .btn-view:disabled { opacity: .4; cursor: default; }
+  .map-empty { border: 1px dashed var(--border-strong); border-radius: 8px; padding: 2.4rem 1rem; text-align: center;
+               color: var(--muted); font-size: .82rem; cursor: pointer; transition: border-color .2s, color .2s; }
+  .map-empty:hover, .map-empty.drag { border-color: var(--gold); color: var(--gold-light); }
+  .map-empty strong { display: block; color: var(--gold-light); font-weight: 400; font-size: .95rem; margin-bottom: .3rem; }
+  .map-stage { position: relative; border-radius: 6px; overflow: hidden; background: #fff; line-height: 0;
+               border: 1px solid var(--border); touch-action: manipulation; }
+  .map-frame { position: relative; cursor: crosshair; }
+  .map-frame img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
+  .map-hintbar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 3;
+                 background: rgba(14,12,11,.86); color: var(--gold-light); font-size: .74rem; line-height: 1.4;
+                 padding: .45rem .9rem; border-radius: 99px; pointer-events: none; white-space: nowrap; }
+  /* Sized with the plan (--pin, set by mapSizePins): 28px on a large screen, down to 18px on a
+     phone, so a marker never covers the tables beside it. */
+  .map-pin { position: absolute; z-index: 2; --p: var(--pin, 28px); width: var(--p); height: var(--p);
+             margin: calc(var(--p) / -2) 0 0 calc(var(--p) / -2); border-radius: 50%;
+             background: var(--gold); color: #1a1410; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.45);
+             font: 600 calc(var(--p) * .4)/calc(var(--p) - 4px) 'Jost', sans-serif; text-align: center; cursor: grab; touch-action: none;
+             user-select: none; transition: transform .12s; }
+  .map-pin:hover { transform: scale(1.12); }
+  .map-pin.dragging { cursor: grabbing; transform: scale(1.2); box-shadow: 0 6px 16px rgba(0,0,0,.5); }
+  .map-pin.sel { background: #e04b4b; color: #fff; }
+  .map-pop { position: absolute; z-index: 4; width: 220px; background: var(--panel); border: 1px solid var(--border-strong);
+             border-radius: 8px; padding: .8rem; box-shadow: 0 10px 30px rgba(0,0,0,.5); line-height: 1.4; }
+  .map-pop h5 { font-size: .62rem; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); font-weight: 500; margin-bottom: .5rem; }
+  .map-pop .row { display: flex; gap: .4rem; margin-top: .6rem; flex-wrap: wrap; }
+  .map-pop select { width: 100%; }
+  .map-pop .btn-sm.primary { background: var(--gold); color: #1a1410; border-color: var(--gold); }
+  .map-legend { margin-top: 1rem; }
+  .map-legend .cap { font-size: .62rem; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); margin-bottom: .5rem; }
+  .map-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .map-chip { min-width: 34px; padding: .28rem .5rem; border-radius: 99px; font: .72rem 'Jost', sans-serif; cursor: pointer;
+              background: transparent; color: var(--muted); border: 1px dashed var(--border-strong); }
+  .map-chip:hover { color: var(--gold); border-color: var(--gold); }
+  .map-chip.placed { background: rgba(201,169,110,.16); color: var(--gold-light); border: 1px solid var(--border-strong); }
+  .map-chip.armed { background: var(--gold); color: #1a1410; border-color: var(--gold); }
+
+  /* ── Phone layout ──────────────────────────────────────────────────────
+     A seven-column guest table cannot fit a phone, and sideways-scrolling a table to reach the
+     actions is miserable. Below 760px each ROW becomes a card and each CELL becomes a labelled
+     line, using the data-label already on every <td>. No JS involved, so the desktop table and
+     the phone cards stay the same markup. */
+  @media (max-width: 760px) {
+    #glTable thead, #rsvpTable thead { display: none; }
+    #glTable, #glTable tbody, #rsvpTable, #rsvpTable tbody { display: block; width: 100%; }
+    .table-wrap { overflow-x: visible; }
+
+    #glTable tbody tr, #rsvpTable tbody tr {
+      display: block; border: 1px solid var(--border); border-radius: 8px;
+      background: var(--panel-2); padding: .5rem .8rem; margin-bottom: .7rem;
+    }
+    #glTable tbody tr:hover, #rsvpTable tbody tr:hover { background: var(--panel-2); }
+
+    #glTable td, #rsvpTable td {
+      display: flex; align-items: center; justify-content: space-between; gap: .9rem;
+      padding: .4rem 0; border: none; width: 100%;
+    }
+    #glTable td + td, #rsvpTable td + td { border-top: 1px solid rgba(201,169,110,.08); }
+    #glTable td::before, #rsvpTable td::before {
+      content: attr(data-label); flex-shrink: 0;
+      font-size: .6rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted);
+    }
+    /* The label keeps its intrinsic width and the control takes the rest. (A ::before cannot be
+       written inside :not(), so the content side is targeted directly.) */
+    #glTable td::before, #rsvpTable td::before { flex: 0 0 auto; }
+    #glTable td > input, #glTable td > select,
+    #glTable td > .gl-namecell, #glTable td > .gl-actions { flex: 1 1 auto; min-width: 0; }
+    .gl-input, .gl-link, .gl-namecell { width: 100%; min-width: 0; }
+    /* The desktop cap that stops the link column pushing the table wide is wrong here — a card
+       row has the full width to give it. */
+    .gl-linkcell { max-width: none; min-width: 0; }
+    /* Short numeric fields read better compact than stretched across the card. */
+    #glTable td > .gl-max { flex: 0 0 5.5rem; text-align: center; }
+    .gl-actions { flex-wrap: wrap; justify-content: flex-end; }
+
+    /* The expanded party editor spans the whole card and needs no label. */
+    #glTable tr.gl-seats-row { padding: 0; margin-top: -.7rem; margin-bottom: .7rem;
+                               border-top-left-radius: 0; border-top-right-radius: 0; }
+    #glTable tr.gl-seats-row td { display: block; padding: .2rem; }
+    #glTable tr.gl-seats-row td::before { content: none; }
+    .seat-body { padding: .6rem .7rem; }
+    .seat-row { align-items: stretch; flex-direction: column; gap: .35rem; }
+    .seat-row-idx { width: auto; }
+    .seat-row .seat-select, .seat-row input.seat-label { width: 100%; }
+
+    main { padding: 1.2rem .9rem; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .inv-banner { flex-direction: column; align-items: flex-start; gap: .8rem; }
+    .inv-banner .actions, .btn-view { width: 100%; text-align: center; }
+    .edit-grid { grid-template-columns: 1fr; }
+    .section-header { flex-direction: column; align-items: flex-start; gap: .6rem; }
+    /* Horizontally scrollable tab strip beats a wrapped one that pushes content down. */
+    .tabs-nav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .tabs-nav::-webkit-scrollbar { display: none; }
+    .tab-btn { padding: .6rem .9rem; white-space: nowrap; flex-shrink: 0; }
+    /* 16px form controls stop iOS Safari zooming in on focus. */
+    .card input, .search-bar input, .edit-field input, .edit-field textarea,
+    .gl-input, .gl-link, .seat-select, .seat-label, select, input, textarea { font-size: 16px; }
+    .search-bar input { max-width: none; }
+    .btn-sm { padding: .55rem .9rem; min-height: 40px; }
+    .gl-act { min-height: 40px; font-size: .72rem; }
+
+    /* QR card stacks, and the code stays big enough to scan off the screen. */
+    .seat-qr-card { flex-direction: column; }
+    .seat-qr-side { width: 100%; min-width: 0; }
+    .seat-tables { grid-template-columns: 1fr; }
+    .url-row { flex-direction: column; align-items: stretch; gap: .4rem; }
+  }
+  /* Never let a wide element push the whole page sideways on a phone. */
+  @media (max-width: 760px) { html, body { overflow-x: hidden; } }

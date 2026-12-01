@@ -38,7 +38,19 @@ public class DatabaseSeeder(
             return;
         }
 
-        var existing = await db.AdminAccounts.FirstOrDefaultAsync(a => a.Email == _superAdmin.Email, ct);
+        var configuredEmail = ContactHelper.NormalizeEmail(_superAdmin.Email)!;
+        var existing = await db.AdminAccounts.FirstOrDefaultAsync(a => a.Email.ToLower() == configuredEmail, ct);
+
+        // The configuration only BOOTSTRAPS the first Super Admin. Once one exists it owns its
+        // credentials: if they change their email in the app, the configured email no longer
+        // matches anything — and re-creating an account from the configured password on the next
+        // restart would leave a second, forgotten Super Admin whose password sits in .env.
+        if (existing is null && await db.AdminAccounts.AnyAsync(a => a.IsSuperAdmin && a.IsActive, ct))
+        {
+            log.LogInformation("A Super Admin already exists; SuperAdmin:* configuration is only used for the first boot.");
+            return;
+        }
+
         if (existing is null)
         {
             if (string.IsNullOrWhiteSpace(_superAdmin.Password))
@@ -48,7 +60,7 @@ public class DatabaseSeeder(
             }
             db.AdminAccounts.Add(new AdminAccount
             {
-                Email = _superAdmin.Email,
+                Email = configuredEmail,
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(_superAdmin.Password),
                 FullName = _superAdmin.FullName,
                 IsActive = true,
