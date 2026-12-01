@@ -22,7 +22,7 @@ namespace InvitationPlatform.IntegrationTests;
 /// <summary>One PostgreSQL (same major version as production) for the whole run, migrated once.</summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder().WithImage("postgres:18-alpine").Build();
+    private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder("postgres:18-alpine").Build();
     public string ConnectionString => _pg.GetConnectionString();
 
     public AppDbContext NewDb() =>

@@ -187,8 +187,8 @@ public class PublicController(AppDbContext db, MediaService media) : ControllerB
     public async Task<IActionResult> GetByGuestKey(string key)
     {
         // Name-based links can be guessed; see GuestLinkGuard for why only misses are counted.
-        var guard = HttpContext?.RequestServices?.GetService<GuestLinkGuard>();
-        var ip = HttpContext?.Connection.RemoteIpAddress?.ToString();
+        var guard = HttpContext.RequestServices?.GetService<GuestLinkGuard>();
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         if (guard?.IsBlocked(ip) == true) return TooManyLinkGuesses();
 
         var guest = await db.Guests
@@ -263,8 +263,8 @@ public class PublicController(AppDbContext db, MediaService media) : ControllerB
         {
             // The RSVP endpoint is a second way to test whether a guest link exists, so it shares
             // the guard with the lookup above.
-            var guard = HttpContext?.RequestServices?.GetService<GuestLinkGuard>();
-            var ip = HttpContext?.Connection.RemoteIpAddress?.ToString();
+            var guard = HttpContext.RequestServices?.GetService<GuestLinkGuard>();
+            var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
             if (guard?.IsBlocked(ip) == true) return TooManyLinkGuesses();
             guest = await db.Guests.FirstOrDefaultAsync(g =>
                 (g.Slug == req.GuestToken || g.Token == req.GuestToken) && g.InvitationId == inv.Id);
