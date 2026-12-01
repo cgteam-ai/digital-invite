@@ -128,7 +128,7 @@ public class SecurityHardeningTests
         var r = await ctrl.UpdateInvitation(new ClientUpdateInvitationRequest("Sofia & Marc",
             new InvitationData { Rsvp = new RsvpData { MaxPeople = 999 } }));
 
-        Assert.IsType<OkResult>(r);
+        Assert.IsType<OkObjectResult>(r);
         Assert.Equal(6, (await db.Invitations.SingleAsync()).MaxAttendees);
     }
 
@@ -161,6 +161,49 @@ public class SecurityHardeningTests
 
         var summary = TestSupport.Body<DashboardSummary>(await TestSupport.NewClientController(db, inv.Id).Summary());
         Assert.Equal(int.MaxValue, summary.TotalSeats);
+    }
+
+    // ── Overlapping edits ───────────────────────────────────
+
+    private static int VersionOf(IActionResult r) =>
+        JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(((ObjectResult)r).Value))!["contentVersion"]!.GetValue<int>();
+
+    [Fact]
+    public async Task A_stale_save_is_refused_instead_of_overwriting_the_other_editor()
+    {
+        using var db = TestSupport.NewDb();
+        var inv = TestSupport.SeedInvitation(db);
+        var admin = TestSupport.SeedAdmin(db, "boss@example.com", "Str0ngPass!", isSuperAdmin: true);
+        var couple = TestSupport.NewClientController(db, inv.Id);
+        var loaded = TestSupport.Body<InvitationFull>(await couple.GetInvitation());
+
+        // The planner saves first, from the same starting version.
+        var adminSave = await TestSupport.NewAdminController(db, admin.Id).UpdateInvitation(inv.Id,
+            new UpdateInvitationRequest(inv.Title, inv.Slug, "Wedding", null, 10,
+                new InvitationData { Cover = new CoverData { Names = "Planner edit" } }, ExpectedVersion: loaded.ContentVersion));
+        Assert.Equal(loaded.ContentVersion + 1, VersionOf(adminSave));
+
+        // The couple's save, made from the older copy, is refused and changes nothing.
+        var stale = await couple.UpdateInvitation(new ClientUpdateInvitationRequest("Couple",
+            new InvitationData { Cover = new CoverData { Names = "Couple edit" } }, loaded.ContentVersion));
+        Assert.IsType<ConflictObjectResult>(stale);
+        Assert.Equal("Planner edit", TestSupport.Body<InvitationFull>(await couple.GetInvitation()).Data.Cover!.Names);
+
+        // After reloading, the couple's save goes through.
+        var reloaded = TestSupport.Body<InvitationFull>(await couple.GetInvitation());
+        var ok = await couple.UpdateInvitation(new ClientUpdateInvitationRequest("Couple",
+            new InvitationData { Cover = new CoverData { Names = "Couple edit" } }, reloaded.ContentVersion));
+        Assert.Equal(reloaded.ContentVersion + 1, VersionOf(ok));
+    }
+
+    [Fact]
+    public async Task Saves_without_a_version_still_work_for_older_clients()
+    {
+        using var db = TestSupport.NewDb();
+        var inv = TestSupport.SeedInvitation(db);
+        var r = await TestSupport.NewClientController(db, inv.Id).UpdateInvitation(
+            new ClientUpdateInvitationRequest("Sofia & Marc", new InvitationData()));
+        Assert.Equal(1, VersionOf(r));
     }
 
     // ── Anonymous RSVP bounds ───────────────────────────────

@@ -1629,15 +1629,18 @@ async function saveCurrent() {
     currentInv.data.countdown.date = currentInv.eventDate.slice(0, 10);
   }
   try {
-    await api('PUT', `/api/admin/invitations/${currentInv.id}`, {
+    const res = await api('PUT', `/api/admin/invitations/${currentInv.id}`, {
       title: currentInv.title,
       slug: currentInv.slug,
       eventType: currentInv.eventType,
       eventDate: currentInv.eventDate || null,
       maxAttendees: currentInv.maxAttendees,
       seatingEnabled: !!currentInv.seatingEnabled,
-      data: currentInv.data
+      data: currentInv.data,
+      // The version this editor loaded: a save made after someone else's is refused, not merged.
+      expectedVersion: currentInv.contentVersion
     });
+    if (res && typeof res.contentVersion === 'number') currentInv.contentVersion = res.contentVersion;
     dirty = false;
     toast('Saved', 'success');
     await refreshInvitations();
@@ -1657,7 +1660,8 @@ async function publishInvitation() {
     if (dirty) await api('PUT', `/api/admin/invitations/${currentInv.id}`, {
       title: currentInv.title, slug: currentInv.slug, eventType: currentInv.eventType,
       eventDate: currentInv.eventDate || null, maxAttendees: currentInv.maxAttendees,
-      seatingEnabled: !!currentInv.seatingEnabled, data: currentInv.data
+      seatingEnabled: !!currentInv.seatingEnabled, data: currentInv.data,
+      expectedVersion: currentInv.contentVersion
     });
     await api('POST', `/api/admin/invitations/${currentInv.id}/publish`);
     dirty = false;

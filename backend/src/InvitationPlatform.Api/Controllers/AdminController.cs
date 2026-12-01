@@ -120,7 +120,7 @@ public class AdminController(AppDbContext db) : ControllerBase
             inv.Id, inv.Slug, inv.Title, inv.Status.ToString(),
             inv.EventType, inv.EventDate, inv.MaxAttendees, inv.TemplateId,
             inv.UpdatedAt, InvitationDataMapper.ToData(inv),
-            inv.PublicToken, inv.SeatingEnabled));
+            inv.PublicToken, inv.SeatingEnabled, inv.ContentVersion));
     }
 
     [HttpPost("invitations")]
@@ -158,6 +158,7 @@ public class AdminController(AppDbContext db) : ControllerBase
             .Include(i => i.Sections).ThenInclude(s => s.GiftAccounts)
             .FirstOrDefaultAsync(i => i.Id == id);
         if (inv is null) return NotFound();
+        if (ContentVersioning.CheckStale(this, inv, req.ExpectedVersion) is { } stale) return stale;
 
         // Validated only when it changes, so an invitation saved before the rule existed can
         // still be edited without being forced onto a new public address.
@@ -179,8 +180,7 @@ public class AdminController(AppDbContext db) : ControllerBase
         if (req.SeatingEnabled.HasValue) inv.SeatingEnabled = req.SeatingEnabled.Value;
         inv.UpdatedAt = DateTime.UtcNow;
         InvitationDataMapper.ApplyData(inv, req.Data);
-        await db.SaveChangesAsync();
-        return Ok();
+        return await ContentVersioning.SaveAsync(this, db, inv);
     }
 
     [HttpPost("invitations/{id}/publish")]

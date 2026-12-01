@@ -32,7 +32,7 @@ public class ClientController(AppDbContext db) : ControllerBase
         return Ok(new InvitationFull(
             inv.Id, inv.Slug, inv.Title, inv.Status.ToString(),
             inv.EventType, inv.EventDate, inv.MaxAttendees, inv.TemplateId,
-            inv.UpdatedAt, InvitationDataMapper.ToData(inv)));
+            inv.UpdatedAt, InvitationDataMapper.ToData(inv), ContentVersion: inv.ContentVersion));
     }
 
     [HttpPut("invitation")]
@@ -45,6 +45,7 @@ public class ClientController(AppDbContext db) : ControllerBase
         if (inv is null) return NotFound();
 
         if (req.Data is null) return BadRequest(new { error = "Invitation content is required" });
+        if (ContentVersioning.CheckStale(this, inv, req.ExpectedVersion) is { } stale) return stale;
         var title = (req.Title ?? "").Trim();
         if (title.Length is 0 or > 512) return BadRequest(new { error = "Title must be 1 to 512 characters" });
 
@@ -101,8 +102,7 @@ public class ClientController(AppDbContext db) : ControllerBase
         inv.Title = title;
         inv.UpdatedAt = DateTime.UtcNow;
         InvitationDataMapper.ApplyData(inv, d);
-        await db.SaveChangesAsync();
-        return Ok();
+        return await ContentVersioning.SaveAsync(this, db, inv);
     }
 
     // ── DASHBOARD ────────────────────────────────────────────

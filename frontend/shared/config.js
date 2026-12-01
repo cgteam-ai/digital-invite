@@ -71,5 +71,34 @@
     } catch (e) { return null; }
   }
 
-  window.InviteSafety = { safeHref: safeHref, writePreview: writePreview, readPreview: readPreview };
+  /**
+   * Shown instead of the invitation when a link names one (?g= or ?id=) that could not be loaded.
+   * Templates used to fall back to their built-in sample content here, so a network blip or a
+   * busy server showed a guest placeholder names and a placeholder date as if they were the real
+   * event. Returns a promise that never settles, so the caller's build() simply never runs.
+   */
+  function loadFailed(status) {
+    var msg = status === 404
+      ? 'This invitation link is not valid. Please check it with the person who sent it.'
+      : status === 429
+        ? 'Too many attempts from this connection. Please wait a few minutes and try again.'
+        : 'We could not load this invitation. Please check your connection and try again.';
+    var retry = status === 404 ? '' :
+      '<button type="button" onclick="location.reload()" style="margin-top:18px;padding:10px 22px;' +
+      'border:1px solid #8a7a66;background:transparent;color:inherit;font:inherit;letter-spacing:.08em;' +
+      'text-transform:uppercase;font-size:.78rem;cursor:pointer;border-radius:2px">Try again</button>';
+    function show() {
+      document.documentElement.style.overflow = '';
+      document.body.removeAttribute('class');
+      document.body.style.cssText = 'margin:0;min-height:100vh;display:flex;align-items:center;' +
+        'justify-content:center;background:#f7f3ee;color:#3d342b;font:16px/1.6 Georgia,serif;overflow:auto';
+      document.body.innerHTML = '<main role="alert" style="max-width:420px;padding:32px 24px;text-align:center">' +
+        '<p style="margin:0">' + msg + '</p>' + retry + '</main>';
+      document.documentElement.classList.add('is-ready');
+    }
+    if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
+    return new Promise(function () {});
+  }
+
+  window.InviteSafety = { safeHref: safeHref, writePreview: writePreview, readPreview: readPreview, loadFailed: loadFailed };
 })();

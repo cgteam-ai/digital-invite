@@ -15,9 +15,9 @@ public static class RateLimitPolicies
     /// that ends up printed on a card at the venue: once it leaks, the only thing between a
     /// stranger and the whole guest list is how fast they can query.
     ///
-    /// Sized for the real usage pattern, which is bursty — a hundred guests arriving at once,
-    /// each searching once or twice from their own phone — so the budget is per IP and
-    /// comfortably above what one guest needs, while far below a useful scrape rate.
+    /// Sized for the real usage pattern, which is bursty — a hundred guests arriving at once, often
+    /// through the venue's single Wi-Fi address — so it is a token bucket (burst 120, 120 a minute)
+    /// rather than a flat per-minute count. See Program.cs.
     /// </summary>
     public const string SeatingLookup = "seating-lookup";
 

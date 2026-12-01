@@ -985,6 +985,7 @@ function switchTab(tab, el) {
 
 // ── Edit form state ──────────────────────────────────────────────
 let invEditData = null;
+let invEditVersion = null;   // ContentVersion the edit form was loaded from
 
 async function loadEditForm() {
   const c = document.getElementById('editContent');
@@ -992,6 +993,9 @@ async function loadEditForm() {
   try {
     const inv = await api('GET', '/api/client/invitation');
     invEditData = JSON.parse(JSON.stringify(inv.data));
+    // The version this form was loaded from; the server refuses the save if someone else
+    // (the planner, or this couple in another tab) has saved since.
+    invEditVersion = inv.contentVersion;
     renderEditForm();
   } catch (e) {
     c.innerHTML = `<p style="color:var(--danger);padding:1rem 0">${escHtml(e.message)}</p>`;
@@ -1207,7 +1211,8 @@ async function saveInvitation() {
   btn.disabled = true; btn.textContent = 'Saving…';
 
   try {
-    await api('PUT', '/api/client/invitation', { title, data: d });
+    const res = await api('PUT', '/api/client/invitation', { title, data: d, expectedVersion: invEditVersion });
+    if (res && typeof res.contentVersion === 'number') invEditVersion = res.contentVersion;
     toast('Changes saved!', 'ok');
     // Refresh the banner title
     document.getElementById('bannerTitle').textContent = title;

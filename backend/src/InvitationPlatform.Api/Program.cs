@@ -196,9 +196,21 @@ builder.Services.AddRateLimiter(o =>
             http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = window, QueueLimit = 0 }));
 
-    // Sustained ~1 request every 2 seconds. A guest looking themselves up needs two or three;
-    // harvesting a 200-name list needs hundreds.
-    PerIp(o, RateLimitPolicies.SeatingLookup, 30, TimeSpan.FromMinutes(1));
+    // Find-my-table at the venue. Many guests arrive at once through ONE address (the venue
+    // Wi-Fi, or a carrier's shared mobile address) and each makes ~4 requests, so a flat 30 a
+    // minute turned guests away. A token bucket per address: a burst of 120 for the arrival rush,
+    // refilled at 120 a minute — about 30 guests a minute through a single address, sustained.
+    // Scraping is still slowed to the same rate, and the couple can revoke a leaked link.
+    o.AddPolicy(RateLimitPolicies.SeatingLookup, http => RateLimitPartition.GetTokenBucketLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new TokenBucketRateLimiterOptions
+        {
+            TokenLimit = 120,
+            TokensPerPeriod = 30,
+            ReplenishmentPeriod = TimeSpan.FromSeconds(15),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
     PerIp(o, RateLimitPolicies.Auth, 10, TimeSpan.FromMinutes(5));
     PerIp(o, RateLimitPolicies.PublicWrite, 20, TimeSpan.FromMinutes(1));
     PerIp(o, RateLimitPolicies.DemoRequest, 5, TimeSpan.FromMinutes(10));

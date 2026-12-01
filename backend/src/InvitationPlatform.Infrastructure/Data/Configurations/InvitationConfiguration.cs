@@ -39,6 +39,9 @@ public class InvitationConfiguration : IEntityTypeConfiguration<Invitation>
         b.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         b.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
         b.Property(e => e.PublishedAt).HasColumnName("published_at");
+        // Also a concurrency token: EF adds "AND content_version = <read value>" to the UPDATE, so
+        // two saves arriving in the same instant cannot both pass the version check.
+        b.Property(e => e.ContentVersion).HasColumnName("content_version").HasDefaultValue(0).IsConcurrencyToken();
 
         b.HasIndex(e => e.Slug).IsUnique();
         b.HasIndex(e => e.PublicToken).IsUnique();

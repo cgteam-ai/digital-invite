@@ -438,6 +438,7 @@ function parseQuery() {
 
 async function loadData() {
   const params = parseQuery();
+  let loadStatus = 0;   // why a named invitation failed to load: HTTP status, or 0 (network)
 
   // ?demo=<key> renders the built-in sample invitation (sales/preview mode, no API call).
   if (window.getDemoData) {
@@ -462,7 +463,7 @@ async function loadData() {
         CURRENT_GUEST = Object.assign({ token }, body.guest || {});
         return mergeDefaults(body.data || {});
       }
-      console.warn('Guest API returned', res.status);
+      console.warn('Guest API returned', res.status); loadStatus = res.status;
     } catch (e) {
       console.warn('Guest API fetch failed:', e);
     }
@@ -479,7 +480,7 @@ async function loadData() {
         const body = await res.json();
         return mergeDefaults(body.data || {});
       }
-      console.warn('API returned', res.status);
+      console.warn('API returned', res.status); loadStatus = res.status;
     } catch (e) {
       console.warn('API fetch failed:', e);
     }
@@ -489,6 +490,9 @@ async function loadData() {
     } catch { /* ignore */ }
   }
 
+  // A link that names an invitation but could not load it must not show the template's sample
+  // names and date as if they were the real event.
+  if (params.get('g') || params.get('id')) return InviteSafety.loadFailed(loadStatus);
   return JSON.parse(JSON.stringify(DEFAULT_DATA));
 }
 

@@ -323,6 +323,7 @@ function withEventDate(data, eventDate) {
 // ── DATA LOADING ───────────────────────────────────────
 async function loadData() {
   const params = parseQuery();
+  let loadStatus = 0;   // why a named invitation failed to load: HTTP status, or 0 (network)
   if (window.getDemoData) {
     const demo = window.getDemoData(window.location.search);
     if (demo) return mergeDefaults(demo);
@@ -340,7 +341,7 @@ async function loadData() {
         CURRENT_GUEST = Object.assign({ token }, body.guest || {});
         return withEventDate(mergeDefaults(body.data || {}), body.eventDate);
       }
-      console.warn('Guest API returned', res.status);
+      console.warn('Guest API returned', res.status); loadStatus = res.status;
     } catch (e) { console.warn('Guest API fetch failed:', e); }
   }
   const id = params.get('id');
@@ -352,13 +353,16 @@ async function loadData() {
         const body = await res.json();
         return withEventDate(mergeDefaults(body.data || {}), body.eventDate);
       }
-      console.warn('API returned', res.status);
+      console.warn('API returned', res.status); loadStatus = res.status;
     } catch (e) { console.warn('API fetch failed:', e); }
     try {
       const all = JSON.parse(localStorage.getItem('ic_people') || '{}');
       if (all[id]) return mergeDefaults(all[id].data);
     } catch { /* ignore */ }
   }
+  // A link that names an invitation but could not load it must not show the template's sample
+  // names and date as if they were the real event.
+  if (params.get('g') || params.get('id')) return InviteSafety.loadFailed(loadStatus);
   return JSON.parse(JSON.stringify(DEFAULT_DATA));
 }
 
