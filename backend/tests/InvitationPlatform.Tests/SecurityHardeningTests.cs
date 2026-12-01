@@ -12,6 +12,7 @@ using InvitationPlatform.Domain.Entities;
 using InvitationPlatform.Domain.Enums;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SixLabors.ImageSharp;
@@ -313,6 +314,52 @@ public class SecurityHardeningTests
         Assert.Equal("owner@example.com", (await db.AdminAccounts.SingleAsync()).Email);
         await Seeder(db, "OWNER@example.com").SeedAsync();
         Assert.Equal(1, await db.AdminAccounts.CountAsync());
+    }
+
+    // ── Guest-link guessing ─────────────────────────────────
+
+    private sealed class ManualClock : TimeProvider
+    {
+        public DateTimeOffset Now = DateTimeOffset.UnixEpoch;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public void Guest_link_guard_blocks_after_repeated_misses_and_forgets_them_later()
+    {
+        var clock = new ManualClock();
+        var guard = new GuestLinkGuard(clock);
+        for (var i = 0; i < GuestLinkGuard.MaxMisses - 1; i++) guard.RecordMiss("10.0.0.1");
+        Assert.False(guard.IsBlocked("10.0.0.1"));
+        guard.RecordMiss("10.0.0.1");
+        Assert.True(guard.IsBlocked("10.0.0.1"));
+        Assert.False(guard.IsBlocked("10.0.0.2"));            // other callers unaffected
+
+        clock.Now += GuestLinkGuard.Window;
+        Assert.False(guard.IsBlocked("10.0.0.1"));            // the window has passed
+    }
+
+    [Fact]
+    public async Task Many_successful_guest_lookups_from_one_address_are_never_refused()
+    {
+        using var db = TestSupport.NewDb();
+        var inv = TestSupport.SeedInvitation(db);
+        TestSupport.SeedGuest(db, inv.Id, "Maya Haddad", "maya-haddad");
+        var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection()
+            .AddSingleton(new GuestLinkGuard()).BuildServiceProvider();
+        var ctrl = TestSupport.NewPublicController(db);
+        ctrl.HttpContext.RequestServices = services;
+        ctrl.HttpContext.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("10.1.1.1");
+
+        // A whole venue opening real invitations through one shared address.
+        for (var i = 0; i < 200; i++)
+            Assert.IsType<OkObjectResult>(await ctrl.GetByGuestKey("maya-haddad"));
+
+        // Guessing is what gets stopped.
+        for (var i = 0; i < GuestLinkGuard.MaxMisses; i++)
+            Assert.IsType<NotFoundObjectResult>(await ctrl.GetByGuestKey($"nobody-{i}"));
+        var blocked = Assert.IsType<ObjectResult>(await ctrl.GetByGuestKey("maya-haddad"));
+        Assert.Equal(429, blocked.StatusCode);
     }
 
     // ── Slugs ───────────────────────────────────────────────

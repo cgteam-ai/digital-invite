@@ -184,16 +184,24 @@ public class PublicController(AppDbContext db, MediaService media) : ControllerB
     /// Guests never type their name.
     /// </summary>
     [HttpGet("guest/{key}")]
-    [EnableRateLimiting(RateLimitPolicies.GuestLookup)]
     public async Task<IActionResult> GetByGuestKey(string key)
     {
+        // Name-based links can be guessed; see GuestLinkGuard for why only misses are counted.
+        var guard = HttpContext?.RequestServices?.GetService<GuestLinkGuard>();
+        var ip = HttpContext?.Connection.RemoteIpAddress?.ToString();
+        if (guard?.IsBlocked(ip) == true) return TooManyLinkGuesses();
+
         var guest = await db.Guests
             .Include(g => g.Invitation).ThenInclude(i => i.Template)
             .Include(g => g.Invitation).ThenInclude(i => i.Sections).ThenInclude(s => s.Locations)
             .Include(g => g.Invitation).ThenInclude(i => i.Sections).ThenInclude(s => s.GiftAccounts)
             .FirstOrDefaultAsync(g => (g.Slug == key || g.Token == key)
                                       && g.Invitation.Status == InvitationStatus.Published);
-        if (guest is null) return NotFound(new { error = "Invitation not found" });
+        if (guest is null)
+        {
+            guard?.RecordMiss(ip);
+            return NotFound(new { error = "Invitation not found" });
+        }
 
         var inv = guest.Invitation;
         var templateKey = inv.Template is not null
@@ -253,10 +261,18 @@ public class PublicController(AppDbContext db, MediaService media) : ControllerB
         Guest? guest = null;
         if (!string.IsNullOrEmpty(req.GuestToken))
         {
+            // The RSVP endpoint is a second way to test whether a guest link exists, so it shares
+            // the guard with the lookup above.
+            var guard = HttpContext?.RequestServices?.GetService<GuestLinkGuard>();
+            var ip = HttpContext?.Connection.RemoteIpAddress?.ToString();
+            if (guard?.IsBlocked(ip) == true) return TooManyLinkGuesses();
             guest = await db.Guests.FirstOrDefaultAsync(g =>
                 (g.Slug == req.GuestToken || g.Token == req.GuestToken) && g.InvitationId == inv.Id);
             if (guest is null)
+            {
+                guard?.RecordMiss(ip);
                 return BadRequest(new { error = "This invitation link is no longer valid" });
+            }
             if (response == RsvpResponse.Yes && req.PartySize > guest.MaxAttendees)
                 return BadRequest(new { error = $"Party size cannot exceed {guest.MaxAttendees}" });
         }
@@ -382,6 +398,13 @@ public class PublicController(AppDbContext db, MediaService media) : ControllerB
                 return "An attendee detail is too long";
         }
         return null;
+    }
+
+    private ObjectResult TooManyLinkGuesses()
+    {
+        Response.Headers.RetryAfter = ((int)GuestLinkGuard.Window.TotalSeconds).ToString();
+        return StatusCode(StatusCodes.Status429TooManyRequests,
+            new { error = "Too many attempts. Please wait a few minutes and try again." });
     }
 
     private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();

@@ -1290,11 +1290,13 @@ function build(data) {
   if (data.locations && data.locations.enabled !== false) parts.push(renderDetails(data));
   if (data.timeline  && data.timeline.enabled  !== false) parts.push(renderAgenda(data.timeline));
   (data.customSections || []).forEach(s => { if (s && s.enabled !== false) parts.push(renderArticle(s)); });
+  // Gifts before the RSVP, and the reply last, as on the other templates. The Classifieds carry
+  // the gifts together with the photo-sharing notice, so the block moves as one.
+  if (data.gallery && data.gallery.enabled !== false) parts.push(renderPictureDesk(data.gallery));
+  parts.push(renderClassifieds(data));
   if (data.rsvp && data.rsvp.enabled !== false) {
     parts.push(renderRsvp(data.rsvp, maxPeople, guestName, (data.cover || {}).greeting));
   }
-  if (data.gallery && data.gallery.enabled !== false) parts.push(renderPictureDesk(data.gallery));
-  parts.push(renderClassifieds(data));
   parts.push('<p class="colophon">Printed with love for one day only</p>');
 
   document.getElementById('main').innerHTML = parts.join('');

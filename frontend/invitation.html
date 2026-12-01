@@ -44,7 +44,9 @@
     const res = await fetch(url, { headers: { Accept: 'application/json' } });
 
     if (!res.ok) {
-      document.getElementById('msg').textContent = 'Invitation not found.';
+      document.getElementById('msg').textContent = res.status === 429
+        ? 'Too many attempts from this connection. Please wait a few minutes and try again.'
+        : 'Invitation not found.';
       return;
     }
 

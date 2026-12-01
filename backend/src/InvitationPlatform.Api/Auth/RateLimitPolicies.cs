@@ -38,11 +38,4 @@ public static class RateLimitPolicies
     /// The landing page "Request a demo" form, which sends an email per call. 5 per 10 minutes.
     /// </summary>
     public const string DemoRequest = "demo-request";
-
-    /// <summary>
-    /// Personal guest-link resolution. Guest links are name-based, so this is what stands between
-    /// a stranger and trying every common name: 60 a minute per IP is far beyond what one person
-    /// opening invitations needs, and far below a useful guessing rate.
-    /// </summary>
-    public const string GuestLookup = "guest-lookup";
 }

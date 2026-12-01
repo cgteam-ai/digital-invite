@@ -689,9 +689,10 @@ function build(data) {
   if (data.cover && data.cover.enabled !== false) parts.push(renderCover(data));
   parts.push(renderItinerary(data));
   parts.push(renderNotes(data));
-  if (data.rsvp && data.rsvp.enabled !== false) parts.push(renderRsvp(data.rsvp, maxPeople, guestName));
+  // Gifts before the RSVP, and the reply last, as on the other templates.
   parts.push(renderGift(data));
   parts.push(renderGallery(data));
+  if (data.rsvp && data.rsvp.enabled !== false) parts.push(renderRsvp(data.rsvp, maxPeople, guestName));
   parts.push(`<footer class="foot script">with love</footer>`);
 
   document.getElementById('main').innerHTML = parts.join('');

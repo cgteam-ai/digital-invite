@@ -186,6 +186,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 // Per-endpoint policies only (see RateLimitPolicies for each budget and why). A global limiter
 // is the wrong shape: one invitation page pulls dozens of images from /api/public/media, so a
 // budget large enough for that would be useless against someone guessing passwords.
+builder.Services.AddSingleton<GuestLinkGuard>();
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -201,7 +202,6 @@ builder.Services.AddRateLimiter(o =>
     PerIp(o, RateLimitPolicies.Auth, 10, TimeSpan.FromMinutes(5));
     PerIp(o, RateLimitPolicies.PublicWrite, 20, TimeSpan.FromMinutes(1));
     PerIp(o, RateLimitPolicies.DemoRequest, 5, TimeSpan.FromMinutes(10));
-    PerIp(o, RateLimitPolicies.GuestLookup, 60, TimeSpan.FromMinutes(1));
 
     o.OnRejected = async (ctx, ct) =>
     {
