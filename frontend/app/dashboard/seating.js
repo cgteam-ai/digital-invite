@@ -474,10 +474,9 @@ async function mapPickFile(file) {
   try {
     const fd = new FormData();
     fd.append('file', file);
-    const token = sessionStorage.getItem(TOKEN_KEY);
     const res = await fetch(API_BASE + '/api/client/media', {
       method: 'POST',
-      headers: token ? { 'Authorization': 'Bearer ' + token } : {},
+      headers: { 'X-CSRF': '1' },   // session cookie goes automatically; see api()
       body: fd
     });
     if (res.status === 401) { doLogout(); throw new Error('Session expired. Please sign in again.'); }

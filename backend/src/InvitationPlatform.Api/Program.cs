@@ -130,6 +130,19 @@ builder.Services
         // deactivation and password changes/resets end existing sessions immediately.
         opt.Events = new JwtBearerEvents
         {
+            // Browsers sign in with an HttpOnly cookie (see AuthCookies); API clients keep using
+            // the Authorization header, which wins when both are present.
+            OnMessageReceived = ctx =>
+            {
+                if (!string.IsNullOrEmpty(ctx.Request.Headers.Authorization)) return Task.CompletedTask;
+                var name = AuthCookies.ForPath(ctx.Request.Path);
+                if (name is not null && ctx.Request.Cookies.TryGetValue(name, out var token) && !string.IsNullOrEmpty(token))
+                {
+                    ctx.Token = token;
+                    ctx.HttpContext.Items[AuthCookies.ViaCookieItem] = true;
+                }
+                return Task.CompletedTask;
+            },
             OnTokenValidated = async ctx =>
             {
                 var db = ctx.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
@@ -334,6 +347,21 @@ app.UseCors("Frontend");
 // on PublicSeatingController is visible to it.
 app.UseRateLimiter();
 app.UseAuthentication();
+// Cross-site request forgery: a write authenticated by the cookie must carry the X-CSRF header,
+// which only this origin's own pages can send (see AuthCookies).
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Items.ContainsKey(AuthCookies.ViaCookieItem)
+        && !HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method)
+        && !HttpMethods.IsOptions(ctx.Request.Method)
+        && ctx.Request.Headers[AuthCookies.CsrfHeader] != "1")
+    {
+        ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await ctx.Response.WriteAsJsonAsync(new { error = "Missing request header. Please reload the page." });
+        return;
+    }
+    await next();
+});
 // A client whose password was set by an admin must replace it before doing anything else. The
 // dashboard already enforces this; this makes the API enforce it too, so a token issued with a
 // pending change cannot be used directly against the client endpoints.

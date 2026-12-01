@@ -1,6 +1,7 @@
 # A throwaway stack for the end-to-end tests, layered over the root docker-compose.yml.
-# Own project name, containers, ports and volumes: it never touches a developer's running stack,
-# and email sending is switched off so a test can never mail anyone.
+# Own project name, containers, ports and volumes: it never touches a developer's running stack.
+# Email goes to Mailpit, a local mail catcher, so the tests can read confirmation links and no
+# message ever leaves the machine.
 #
 #   docker compose -p invitation-e2e -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml up -d --build --wait
 #   node tests/e2e/e2e.mjs http://localhost:8180 --security
@@ -16,11 +17,22 @@ services:
       SuperAdmin__Password: E2eAdmin!Pass2026
       SuperAdmin__FirstName: E2E
       SuperAdmin__LastName: Admin
-      Smtp__Host: ""
+      # Everything is delivered to Mailpit, whatever the .env says.
+      Smtp__Host: mailpit
+      Smtp__Port: "1025"
+      Smtp__EnableSsl: "false"
+      Smtp__AuthMode: None
       Smtp__Username: ""
       Smtp__Password: ""
+      Smtp__FromAddress: noreply@e2e.test
+      Smtp__FromName: Digital Invites (e2e)
+      Smtp__NotificationRecipient: leads@e2e.test
+      App__PublicBaseUrl: http://localhost:8180
     ports: !override
       - "127.0.0.1:5135:8080"
+    depends_on:
+      mailpit:
+        condition: service_started
   web:
     image: invitation-e2e/web:local
     container_name: e2e-web
@@ -29,3 +41,8 @@ services:
   db:
     container_name: e2e-db
     ports: !override []
+  mailpit:
+    image: axllent/mailpit:v1.34
+    container_name: e2e-mailpit
+    ports:
+      - "127.0.0.1:8025:8025"   # its API, which the tests read the messages from

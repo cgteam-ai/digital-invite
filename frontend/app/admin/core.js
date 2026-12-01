@@ -4,6 +4,7 @@
 // CONFIG
 // ════════════════════════════════════════════════════════
 const API_BASE = (window.API_BASE || '').replace(/\/$/, '');
+// Marks a signed-in tab. The session is an HttpOnly cookie set by the server, never stored here.
 const TOKEN_KEY = 'ic_admin_token';
 const USER_KEY  = 'ic_admin_user';
 // Wedding-date pickers accept any day from 2000 to the end of 2035. The templates themselves put
@@ -85,10 +86,10 @@ function openPreview(includeUnsaved) {
 // API CLIENT
 // ════════════════════════════════════════════════════════
 async function api(method, path, body) {
-  const token = sessionStorage.getItem(TOKEN_KEY);
-  const headers = { 'Accept': 'application/json' };
+  // The session cookie is sent automatically (same origin). X-CSRF proves the request comes from
+  // this page: the server refuses cookie-authenticated changes without it.
+  const headers = { 'Accept': 'application/json', 'X-CSRF': '1' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (token) headers['Authorization'] = 'Bearer ' + token;
 
   let res;
   try {
@@ -145,6 +146,7 @@ function showAccessDenied() {
 
 // Clear the (non-privileged) session and return to the sign-in screen.
 function backToLogin() {
+  endServerSession();
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(USER_KEY);
   showLogin();
@@ -168,7 +170,9 @@ async function login() {
   btn.disabled = true; btn.textContent = 'Signing in…';
   try {
     const res = await api('POST', '/api/auth/admin/login', { email, password });
-    sessionStorage.setItem(TOKEN_KEY, res.token);
+    // The session itself is an HttpOnly cookie the page cannot read; this only remembers, per tab,
+    // that this tab signed in, so a reload goes straight back to the app.
+    sessionStorage.setItem(TOKEN_KEY, 'cookie');
     sessionStorage.setItem(USER_KEY, JSON.stringify({ email, fullName: res.fullName, role: res.role }));
     // Server-side authorization is the real gate (every /admin call is role-checked); this is
     // just UX so a non-Super-Admin lands on the Access Denied screen instead of a broken shell.
@@ -181,8 +185,14 @@ async function login() {
   }
 }
 
+// The session cookie is HttpOnly, so only the server can remove it.
+function endServerSession() {
+  fetch(API_BASE + '/api/auth/admin/logout', { method: 'POST', headers: { 'X-CSRF': '1' } }).catch(() => {});
+}
+
 function logout() {
   if (dirty && !confirm('Discard unsaved changes and log out?')) return;
+  endServerSession();
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(USER_KEY);
   currentId = null; currentInv = null; dirty = false;

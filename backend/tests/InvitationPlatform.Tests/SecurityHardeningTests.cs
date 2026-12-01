@@ -256,8 +256,8 @@ public class SecurityHardeningTests
 
     // ── Accounts and sessions ───────────────────────────────
 
-    private static ClaimsPrincipal PrincipalOf(string token) =>
-        new(new ClaimsIdentity(new JwtSecurityTokenHandler { MapInboundClaims = true }.ReadJwtToken(token).Claims
+    private static ClaimsPrincipal PrincipalOf(string? token) =>
+        new(new ClaimsIdentity(new JwtSecurityTokenHandler { MapInboundClaims = true }.ReadJwtToken(token ?? throw new ArgumentNullException(nameof(token))).Claims
             .Select(c => c.Type == "role" ? new Claim(ClaimTypes.Role, c.Value)
                        : c.Type == "nameid" ? new Claim(ClaimTypes.NameIdentifier, c.Value) : c), "test"));
 
@@ -312,6 +312,7 @@ public class SecurityHardeningTests
         var client = await db.ClientAccounts.SingleAsync();
         auth.ControllerContext = new ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
             { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, client.Id.ToString())], "t")) } };
+        auth.HttpContext.Request.Headers[AuthCookies.BearerModeHeader] = "bearer";   // an API client
         var changed = await auth.ChangeClientPassword(new ChangePasswordRequest(null, "Couple!Pass2"));
         var body = JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(Assert.IsType<OkObjectResult>(changed).Value))!;
         var newToken = body["token"]!.GetValue<string>();

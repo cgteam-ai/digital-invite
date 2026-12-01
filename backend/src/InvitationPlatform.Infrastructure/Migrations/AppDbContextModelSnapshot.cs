@@ -42,6 +42,15 @@ namespace InvitationPlatform.Infrastructure.Migrations
                         .HasColumnType("character varying(256)")
                         .HasColumnName("email");
 
+                    b.Property<DateTime?>("EmailChangeExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("email_change_expires_at");
+
+                    b.Property<string>("EmailChangeTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("email_change_token_hash");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -69,6 +78,11 @@ namespace InvitationPlatform.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("password_hash");
 
+                    b.Property<string>("PendingEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("pending_email");
+
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -79,6 +93,10 @@ namespace InvitationPlatform.Infrastructure.Migrations
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("EmailChangeTokenHash")
+                        .IsUnique()
+                        .HasFilter("email_change_token_hash IS NOT NULL");
 
                     b.ToTable("admin_accounts", (string)null);
                 });
@@ -164,6 +182,15 @@ namespace InvitationPlatform.Infrastructure.Migrations
                         .HasColumnType("character varying(256)")
                         .HasColumnName("email");
 
+                    b.Property<DateTime?>("EmailChangeExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("email_change_expires_at");
+
+                    b.Property<string>("EmailChangeTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("email_change_token_hash");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -195,6 +222,11 @@ namespace InvitationPlatform.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("password_hash");
 
+                    b.Property<string>("PendingEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("pending_email");
+
                     b.Property<string>("Phone")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -212,6 +244,10 @@ namespace InvitationPlatform.Infrastructure.Migrations
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("EmailChangeTokenHash")
+                        .IsUnique()
+                        .HasFilter("email_change_token_hash IS NOT NULL");
 
                     b.HasIndex("InvitationId")
                         .IsUnique();

@@ -14,6 +14,12 @@ public class AdminAccount
     /// </summary>
     public bool IsSuperAdmin { get; set; } = false;
     public DateTime? LastLoginAt { get; set; }
+
+    /// <summary>An email change waiting for the new address to confirm it (see AuthController).</summary>
+    public string? PendingEmail { get; set; }
+    /// <summary>SHA-256 of the confirmation link's token; the token itself is never stored.</summary>
+    public string? EmailChangeTokenHash { get; set; }
+    public DateTime? EmailChangeExpiresAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 

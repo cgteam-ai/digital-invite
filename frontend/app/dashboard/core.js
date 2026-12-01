@@ -38,10 +38,10 @@ window.addEventListener('DOMContentLoaded', () => {
 
 // ── API helper ───────────────────────────────────────────────────
 async function api(method, path, body) {
-  const token = sessionStorage.getItem(TOKEN_KEY);
-  const headers = { 'Accept': 'application/json' };
+  // The session cookie is sent automatically (same origin). X-CSRF proves the request comes from
+  // this page: the server refuses cookie-authenticated changes without it.
+  const headers = { 'Accept': 'application/json', 'X-CSRF': '1' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (token) headers['Authorization'] = 'Bearer ' + token;
 
   const res = await fetch(API_BASE + path, {
     method,
@@ -79,7 +79,9 @@ async function doLogin() {
     const data = await res.json().catch(() => null);
     if (!res.ok) { errEl.textContent = (data && (data.error || data.title)) || 'Invalid credentials.'; return; }
 
-    sessionStorage.setItem(TOKEN_KEY, data.token);
+    // The session itself is an HttpOnly cookie the page cannot read; this only remembers, per tab,
+    // that this tab signed in, so a reload goes straight back to the app.
+    sessionStorage.setItem(TOKEN_KEY, 'cookie');
     sessionStorage.setItem(USER_KEY, JSON.stringify(data));
 
     if (data.mustChangePassword) {
@@ -99,6 +101,8 @@ async function doLogin() {
 }
 
 function doLogout() {
+  // The session cookie is HttpOnly, so only the server can remove it.
+  fetch(API_BASE + '/api/auth/client/logout', { method: 'POST', headers: { 'X-CSRF': '1' } }).catch(() => {});
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(USER_KEY);
   allRsvps = [];
@@ -131,8 +135,7 @@ async function doChangePassword() {
 
   try {
     const res = await api('POST', '/api/auth/client/change-password', { newPassword: np });
-    // Changing the password ends every earlier session, this one included; keep the fresh token.
-    if (res && res.token) sessionStorage.setItem(TOKEN_KEY, res.token);
+    // Changing the password ends every earlier session; the server sets a fresh session cookie.
     const user = JSON.parse(sessionStorage.getItem(USER_KEY) || '{}');
     user.mustChangePassword = false;
     sessionStorage.setItem(USER_KEY, JSON.stringify(user));

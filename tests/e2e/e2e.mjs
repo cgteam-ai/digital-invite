@@ -32,9 +32,15 @@ let ipCounter = 10;
 const nextIp = () => `198.51.100.${ipCounter++}`;
 let IP = nextIp();
 
-async function call(method, path, { token, body, form, headers = {}, raw } = {}) {
+// By default the suite is an API client: it asks for bearer tokens (X-Auth-Mode) and sends them
+// in Authorization. `browser: true` behaves like the web pages instead: no bearer mode, and the
+// session travels in `cookie` (with `csrf` adding the X-CSRF header the pages send).
+async function call(method, path, { token, body, form, headers = {}, browser = false, cookie, csrf = false } = {}) {
   const h = { 'X-Forwarded-For': IP, ...headers };
+  if (!browser) h['X-Auth-Mode'] = 'bearer';
   if (token) h.Authorization = `Bearer ${token}`;
+  if (cookie) h.Cookie = cookie;
+  if (csrf) h['X-CSRF'] = '1';
   let payload;
   if (form) payload = form;
   else if (body !== undefined) { h['Content-Type'] = 'application/json'; payload = JSON.stringify(body); }
@@ -43,6 +49,20 @@ async function call(method, path, { token, body, form, headers = {}, raw } = {})
   let json = null; try { json = text ? JSON.parse(text) : null; } catch { }
   return { status: res.status, json, text, headers: res.headers };
 }
+// Mailpit (the e2e stack's mail catcher): the newest message to `address`, waiting up to ~10 s.
+const MAIL_API = (process.env.E2E_MAIL_API || 'http://localhost:8025').replace(/\/$/, '');
+async function waitForMail(address) {
+  for (let i = 0; i < 20; i++) {
+    try {
+      const list = await (await fetch(`${MAIL_API}/api/v1/search?query=${encodeURIComponent('to:' + address)}`)).json();
+      const id = list.messages && list.messages[0] && list.messages[0].ID;
+      if (id) return await (await fetch(`${MAIL_API}/api/v1/message/${id}`)).json();
+    } catch { /* not up yet */ }
+    await new Promise(r => setTimeout(r, 500));
+  }
+  return null;
+}
+
 function check(name, cond, detail = '') {
   if (cond) { pass++; console.log(`  ok   ${name}`); }
   else { fail++; failures.push(name); console.log(`  FAIL ${name} ${detail}`); }
@@ -346,6 +366,50 @@ async function security() {
   const seatSave = await call('PUT', '/api/client/seating/settings', { token: ctx.client, body: { tableCount: 6 } });
   const afterSeat = (await call('GET', '/api/client/invitation', { token: ctx.client })).json;
   check('seating change does not bump content version', seatSave.status === 200 && afterSeat.contentVersion === fresh.json.contentVersion);
+
+  section('Browser sessions (HttpOnly cookies)');
+  IP = nextIp();
+  const bl = await call('POST', '/api/auth/admin/login', { body: ADMIN, browser: true });
+  const setCookie = bl.headers.getSetCookie().find(c => c.startsWith('di_admin=')) || '';
+  check('browser sign-in returns no token in the body', bl.status === 200 && !bl.json?.token, bl.text);
+  check('session cookie is HttpOnly, Secure, SameSite=Strict, /api only',
+    /httponly/i.test(setCookie) && /secure/i.test(setCookie) && /samesite=strict/i.test(setCookie) && /path=\/api/i.test(setCookie), setCookie);
+  const jar = setCookie.split(';')[0];
+  check('cookie session can read', (await call('GET', '/api/admin/invitations', { browser: true, cookie: jar })).status === 200);
+  check('cookie write without X-CSRF is refused (403)',
+    (await call('POST', `/api/admin/invitations/${ctx.invId}/publish`, { browser: true, cookie: jar })).status === 403);
+  check('cookie write with X-CSRF works',
+    (await call('POST', `/api/admin/invitations/${ctx.invId}/publish`, { browser: true, cookie: jar, csrf: true })).status === 200);
+  check('admin cookie does not open the couple API', (await call('GET', '/api/client/guests', { browser: true, cookie: jar })).status === 401);
+  const lo = await call('POST', '/api/auth/admin/logout', { browser: true, cookie: jar, csrf: true });
+  check('logout expires the cookie', lo.status === 200 && lo.headers.getSetCookie().some(c => /^di_admin=;/.test(c) && /expires=thu, 01 jan 1970/i.test(c)));
+
+  section('Security headers');
+  for (const p of ['/', '/admin', '/dashboard', '/templates/wedding/serene-beige/', '/confirm-email', '/api/public/landing-settings']) {
+    const r = await fetch(BASE + p);
+    const csp = r.headers.get('content-security-policy') || '';
+    check(`CSP on ${p}`, /connect-src 'self'/.test(csp) && /object-src 'none'/.test(csp) && /frame-ancestors 'self'/.test(csp), csp.slice(0, 60));
+  }
+
+  section('Email change, confirmed from the new inbox');
+  IP = nextIp();
+  const coupleLogin = await call('POST', '/api/auth/client/login', { body: { email: ctx.clientEmail, password: 'Couple!Pass44' } });
+  const ct = coupleLogin.json?.token;
+  const newEmail = `moved-${RUN}@example.test`;
+  const req = await call('POST', '/api/auth/client/change-email', { token: ct, body: { currentPassword: 'Couple!Pass44', newEmail } });
+  check('change-email is accepted as pending', req.status === 200 && req.json?.pending === true, req.text);
+  check('email not changed yet', (await call('POST', '/api/auth/client/login', { body: { email: newEmail, password: 'Couple!Pass44' } })).status === 401);
+  const msg = await waitForMail(newEmail);
+  const link = msg && (msg.Text || '').match(/\/confirm-email#([A-Za-z0-9_-]+)/);
+  check('confirmation email delivered to the new address, link in the fragment', !!link, msg ? msg.Subject : 'no mail');
+  check('the old address is told about it', !!(await waitForMail(ctx.clientEmail)));
+  const conf = await call('POST', '/api/auth/confirm-email', { body: { token: link ? link[1] : 'x' }, browser: true });
+  check('confirming applies the change', conf.status === 200 && conf.json?.email === newEmail, conf.text);
+  check('sign in with the new address', (await call('POST', '/api/auth/client/login', { body: { email: newEmail, password: 'Couple!Pass44' } })).status === 200);
+  check('the link works only once', (await call('POST', '/api/auth/confirm-email', { body: { token: link ? link[1] : 'x' }, browser: true })).status === 400);
+  ctx.clientEmail = newEmail;
+  const page = await fetch(BASE + '/confirm-email');
+  check('confirmation page is served', page.status === 200 && (await page.text()).includes('confirm-email.js'));
 
   section('Seating at a busy venue (one shared address)');
   IP = nextIp();

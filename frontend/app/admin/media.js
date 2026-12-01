@@ -97,11 +97,10 @@ async function uploadMedia(field, file) {
   busy.className = 'media-uploading'; busy.textContent = 'Uploading…';
   drop.appendChild(busy);
   try {
-    const token = sessionStorage.getItem(TOKEN_KEY);
     const fd = new FormData(); fd.append('file', file);
     const res = await fetch(`${API_BASE}/api/admin/invitations/${currentInv.id}/media`, {
       method: 'POST',
-      headers: token ? { Authorization: 'Bearer ' + token } : {},
+      headers: { 'X-CSRF': '1' },   // session cookie goes automatically; see api()
       body: fd
     });
     if (res.status === 401 || res.status === 403) { showAccessDenied?.(); throw new Error('Not authorised'); }

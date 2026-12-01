@@ -171,8 +171,7 @@ async function changeAdminPassword() {
   if (np !== conf)   { toast('Passwords do not match', 'error'); return; }
   try {
     const res = await api('POST', '/api/auth/admin/change-password', { currentPassword: cur, newPassword: np });
-    // Changing the password ends every earlier session, this one included; keep the fresh token.
-    if (res && res.token) sessionStorage.setItem(TOKEN_KEY, res.token);
+    // Changing the password ends every earlier session; the server sets a fresh session cookie.
     toast('Password updated', 'success');
     document.getElementById('admin-cur-pw').value = '';
     document.getElementById('admin-new-pw').value = '';
@@ -186,11 +185,11 @@ async function changeAdminEmail() {
   if (!pw)    { toast('Current password is required', 'error'); return; }
   if (!email) { toast('New email is required', 'error'); return; }
   try {
-    await api('POST', '/api/auth/admin/change-email', { currentPassword: pw, newEmail: email });
-    toast('Email updated — please log in again', 'success');
+    const res = await api('POST', '/api/auth/admin/change-email', { currentPassword: pw, newEmail: email });
+    // Nothing changes until the new address confirms it from the link we just emailed.
+    toast(`We sent a confirmation link to ${res && res.sentTo || email}. Your email changes when you open it.`, 'success');
     document.getElementById('admin-email-pw').value = '';
     document.getElementById('admin-new-email').value = '';
-    setTimeout(logout, 2000);
   } catch (e) { toast(e.message, 'error'); }
 }
 

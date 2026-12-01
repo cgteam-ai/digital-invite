@@ -16,6 +16,9 @@ public class JwtSettings
 
 public class JwtTokenService(JwtSettings settings)
 {
+    /// <summary>Lifetime of an issued token, which the session cookie matches.</summary>
+    public int ExpiryMinutes => settings.ExpiryMinutes;
+
     /// <summary>Claim carrying <see cref="SecurityStamp"/>; see <see cref="SessionValidator"/>.</summary>
     public const string StampClaim = "stamp";
 

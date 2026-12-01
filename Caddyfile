@@ -45,13 +45,9 @@
 	# header on plain-HTTP responses, so the ":80" local rehearsal is unaffected.
 	header Strict-Transport-Security "max-age=31536000"
 
-	# A minimal Content-Security-Policy: only directives that cannot break the pages (they use
-	# inline scripts, Google Fonts and map embeds, so script/style sources are not restricted).
-	#   object-src none   – no <object>/<embed> plugins
-	#   base-uri self     – an injected <base> tag cannot re-point every relative URL
-	#   frame-ancestors   – the modern form of X-Frame-Options SAMEORIGIN
-	#   form-action self  – a form cannot post to another site
-	header Content-Security-Policy "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
+	# The Content-Security-Policy comes from the web container (frontend/security-headers.conf),
+	# so local, CI, beta and production all serve the same one. Not repeated here: two policies
+	# would both be enforced, and two copies would drift apart.
 
 	# ── Application ──────────────────────────────────────────────────────────
 	# All routing — static files, the /api proxy, /invite rewrites — lives in the web
@@ -102,7 +98,6 @@
 		X-Robots-Tag "noindex, nofollow"
 		# Same as production, so beta tests what will ship.
 		Strict-Transport-Security "max-age=31536000"
-		Content-Security-Policy "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
 	}
 
 	reverse_proxy invitation-beta-web:80

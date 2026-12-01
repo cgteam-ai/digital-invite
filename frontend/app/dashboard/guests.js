@@ -368,8 +368,7 @@ async function changeMyPassword() {
   if (np !== conf)   { toast('Passwords do not match.', 'err'); return; }
   try {
     const res = await api('POST', '/api/auth/client/change-password', { currentPassword: cur, newPassword: np });
-    // Changing the password ends every earlier session, this one included; keep the fresh token.
-    if (res && res.token) sessionStorage.setItem(TOKEN_KEY, res.token);
+    // Changing the password ends every earlier session; the server sets a fresh session cookie.
     toast('Password updated.', 'ok');
     ['acc-cur-pw','acc-new-pw','acc-conf-pw'].forEach(id => document.getElementById(id).value = '');
   } catch (e) { toast(e.message, 'err'); }
@@ -382,11 +381,11 @@ async function changeMyEmail() {
   if (!pw)    { toast('Current password is required.', 'err'); return; }
   if (!email) { toast('New email is required.', 'err'); return; }
   try {
-    await api('POST', '/api/auth/client/change-email', { currentPassword: pw, newEmail: email });
-    toast('Email updated. Please sign in again.', 'ok');
+    const res = await api('POST', '/api/auth/client/change-email', { currentPassword: pw, newEmail: email });
+    // Nothing changes until the new address confirms it from the link we just emailed.
+    toast(`We sent a confirmation link to ${res && res.sentTo || email}. Your email changes when you open it.`, 'ok');
     document.getElementById('acc-email-pw').value = '';
     document.getElementById('acc-new-email').value = '';
-    setTimeout(doLogout, 2000);
   } catch (e) { toast(e.message, 'err'); }
 }
 
