@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.RateLimiting;
 using InvitationPlatform.Api.Auth;
+using InvitationPlatform.Api.Services;
 using InvitationPlatform.Api.Services.Email;
 using InvitationPlatform.Api.Services.Media;
 using InvitationPlatform.Api.Services.Seeding;
@@ -187,6 +188,12 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 // is the wrong shape: one invitation page pulls dozens of images from /api/public/media, so a
 // budget large enough for that would be useless against someone guessing passwords.
 builder.Services.AddSingleton<GuestLinkGuard>();
+
+// ── Team activity log + retention of personal data (privacy policy, section 6) ──
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AuditLogger>();
+builder.Services.Configure<RetentionOptions>(builder.Configuration.GetSection("Retention"));
+builder.Services.AddHostedService<RetentionService>();
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

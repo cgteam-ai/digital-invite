@@ -25,6 +25,17 @@ public class AdminController(AppDbContext db) : ControllerBase
     private Guid CurrentAdminId =>
         Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
 
+    /// <summary>The team-change log (see AuditLogger). Resolved per request; absent in unit tests that do not supply it.</summary>
+    private AuditLogger? Audit => HttpContext?.RequestServices?.GetService<AuditLogger>();
+
+    /// <summary>For creations, whose new id only exists once the row is saved.</summary>
+    private async Task LogAfterAsync(string action, string entityType, Guid? entityId, Guid? invitationId, object? details)
+    {
+        if (Audit is not { } audit) return;
+        audit.Add(action, entityType, entityId, invitationId, details);
+        await db.SaveChangesAsync();
+    }
+
     private static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -59,6 +70,7 @@ public class AdminController(AppDbContext db) : ControllerBase
         };
         db.Templates.Add(t);
         await db.SaveChangesAsync();
+        await LogAfterAsync("template.create", "template", t.Id, null, new { t.Name });
         return Ok(new { id = t.Id });
     }
 
@@ -73,6 +85,7 @@ public class AdminController(AppDbContext db) : ControllerBase
         t.IsActive = req.IsActive;
         if (!string.IsNullOrWhiteSpace(req.EventType)) t.EventType = req.EventType.Trim();
         t.Data = JsonSerializer.Serialize(req.Data, Json);
+        Audit?.Add("template.update", "template", t.Id, details: new { t.Name, t.IsActive });
         await db.SaveChangesAsync();
         return Ok();
     }
@@ -84,6 +97,7 @@ public class AdminController(AppDbContext db) : ControllerBase
         if (t is null) return NotFound();
         if (t.IsBuiltin) return BadRequest(new { error = "Cannot delete built-in templates" });
         db.Templates.Remove(t);
+        Audit?.Add("template.delete", "template", t.Id, details: new { t.Name });
         await db.SaveChangesAsync();
         return NoContent();
     }
@@ -147,6 +161,7 @@ public class AdminController(AppDbContext db) : ControllerBase
         InvitationDataMapper.ApplyData(inv, req.Data);
         db.Invitations.Add(inv);
         await db.SaveChangesAsync();
+        await LogAfterAsync("invitation.create", "invitation", inv.Id, inv.Id, new { inv.Slug, inv.Title });
         return Ok(new { id = inv.Id, slug = inv.Slug });
     }
 
@@ -180,6 +195,7 @@ public class AdminController(AppDbContext db) : ControllerBase
         if (req.SeatingEnabled.HasValue) inv.SeatingEnabled = req.SeatingEnabled.Value;
         inv.UpdatedAt = DateTime.UtcNow;
         InvitationDataMapper.ApplyData(inv, req.Data);
+        Audit?.Add("invitation.update", "invitation", inv.Id, inv.Id, new { inv.Slug, inv.Title, Status = inv.Status.ToString(), inv.MaxAttendees, inv.SeatingEnabled });
         return await ContentVersioning.SaveAsync(this, db, inv);
     }
 
@@ -191,6 +207,7 @@ public class AdminController(AppDbContext db) : ControllerBase
         inv.Status = InvitationStatus.Published;
         inv.PublishedAt = DateTime.UtcNow;
         inv.UpdatedAt = DateTime.UtcNow;
+        Audit?.Add("invitation.publish", "invitation", inv.Id, inv.Id, new { inv.Slug });
         await db.SaveChangesAsync();
         return Ok();
     }
@@ -202,6 +219,7 @@ public class AdminController(AppDbContext db) : ControllerBase
         if (inv is null) return NotFound();
         inv.Status = InvitationStatus.Draft;
         inv.UpdatedAt = DateTime.UtcNow;
+        Audit?.Add("invitation.unpublish", "invitation", inv.Id, inv.Id, new { inv.Slug });
         await db.SaveChangesAsync();
         return Ok();
     }
@@ -211,8 +229,34 @@ public class AdminController(AppDbContext db) : ControllerBase
     {
         var inv = await db.Invitations.FindAsync(id);
         if (inv is null) return NotFound();
-        db.Invitations.Remove(inv);
-        await db.SaveChangesAsync();
+
+        // The invitation points at one of its own uploads (the seating plan) and the uploads point
+        // back at the invitation. If both are loaded, EF refuses to order that delete ("circular
+        // dependency"), so the link is cleared first — in the same transaction, so a failed delete
+        // leaves the seating map exactly as it was. The execution strategy is required for a
+        // transaction because connections retry on transient failures (see Program.cs).
+        async Task DeleteAsync()
+        {
+            if (inv.SeatingMapMediaId is not null)
+            {
+                inv.SeatingMapMediaId = null;
+                await db.SaveChangesAsync();
+            }
+            db.Invitations.Remove(inv);
+            // Not linked to the invitation row (it is being deleted); the id is kept in EntityId.
+            Audit?.Add("invitation.delete", "invitation", inv.Id, null, new { inv.Slug, inv.Title });
+            await db.SaveChangesAsync();
+        }
+
+        if (db.Database.IsRelational())
+            await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                await using var tx = await db.Database.BeginTransactionAsync();
+                await DeleteAsync();
+                await tx.CommitAsync();
+            });
+        else
+            await DeleteAsync();   // the unit tests' in-memory provider has no transactions
         // The database cascade removes the media ROWS; the files are ours to remove. Without this
         // a deleted couple's photos stayed on disk indefinitely. After the commit, so a failed
         // delete never leaves rows pointing at files that are gone.
@@ -270,6 +314,7 @@ public class AdminController(AppDbContext db) : ControllerBase
         };
         db.ClientAccounts.Add(client);
         await db.SaveChangesAsync();
+        await LogAfterAsync("client.create", "client", client.Id, client.InvitationId, new { hasEmail = client.Email != null, hasPhone = client.Phone != null });
         return Ok(new { id = client.Id });
     }
 
@@ -313,6 +358,7 @@ public class AdminController(AppDbContext db) : ControllerBase
             client.MustChangePassword = true;
         }
 
+        Audit?.Add("client.credentials", "client", client.Id, client.InvitationId, new { emailChanged = req.NewEmail is not null, phoneChanged = req.NewPhone is not null, passwordReset = !string.IsNullOrWhiteSpace(req.NewPassword) });
         await db.SaveChangesAsync();
         return Ok(new { ok = true });
     }
@@ -358,6 +404,7 @@ public class AdminController(AppDbContext db) : ControllerBase
             db.LandingSettings.Add(s);
         }
         LandingSettingsMapper.Apply(s, req);
+        Audit?.Add("landing.update", "landing", null);
         await db.SaveChangesAsync(ct);
         return Ok(LandingSettingsMapper.ToDto(s));
     }
@@ -431,6 +478,23 @@ public class AdminController(AppDbContext db) : ControllerBase
         foreach (var r in unread) r.ReadAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return Ok(new { ok = true, cleared = unread.Count });
+    }
+
+    // ── ACTIVITY (team change log) ───────────────────────────
+    /// <summary>Most recent team actions, newest first; optionally for one invitation.</summary>
+    [HttpGet("audit")]
+    public async Task<IActionResult> ListAudit([FromQuery] Guid? invitationId, [FromQuery] int take = 200, CancellationToken ct = default)
+    {
+        take = Math.Clamp(take, 1, 500);
+        var q = db.AuditLog.AsNoTracking().AsQueryable();
+        if (invitationId is { } inv) q = q.Where(a => a.InvitationId == inv || a.EntityId == inv);
+        var rows = await q.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id).Take(take)
+            .Select(a => new AuditEntryDto(a.Id, a.CreatedAt, a.Action, a.EntityType, a.EntityId, a.InvitationId,
+                a.Invitation != null ? a.Invitation.Title : null,
+                a.Admin != null ? a.Admin.FullName : null, a.Admin != null ? a.Admin.Email : null,
+                a.Details, a.IpAddress))
+            .ToListAsync(ct);
+        return Ok(rows);
     }
 
     private static bool Over(string? s, int max) => s is not null && s.Trim().Length > max;

@@ -311,6 +311,11 @@ public record LandingSettingsDto(
     string? InstagramUrl, string? FacebookUrl, string? TikTokUrl, string? PinterestUrl,
     string? MapEmbedUrl);
 
+// ── TEAM ACTIVITY LOG ──────────────────────────────────────
+public record AuditEntryDto(
+    long Id, DateTime CreatedAt, string Action, string? EntityType, Guid? EntityId, Guid? InvitationId,
+    string? InvitationTitle, string? AdminName, string? AdminEmail, string? Details, string? IpAddress);
+
 // ── DEMO REQUESTS (landing page enquiry form) ──────────────
 public record DemoRequestSubmission(
     string? Name, string? EventType, string? Email,

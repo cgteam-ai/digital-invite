@@ -42,11 +42,53 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      # Unit tests, plus the PostgreSQL integration tests (InvitationPlatform.IntegrationTests),
+      # which start a throwaway postgres:18 container through the runner's Docker.
       - name: Run tests
         run: dotnet test backend/InvitationPlatform.sln --configuration Release --nologo
+
+  # ── End-to-end ─────────────────────────────────────────────────────────────
+  # The whole stack (nginx, API, PostgreSQL) built from this commit and driven through its public
+  # URL: every main flow plus the security checks. See tests/e2e/README.md.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # The root compose file reads .env. A throwaway database password and nothing else: no
+      # SMTP (the e2e override also blanks it), no real accounts.
+      - name: Write a CI .env
+        run: |
+          PW="$(openssl rand -hex 24)"
+          {
+            echo "POSTGRES_DB=invitationplatform"
+            echo "POSTGRES_USER=invitation"
+            echo "POSTGRES_PASSWORD=$PW"
+            echo "ConnectionStrings__DefaultConnection=Host=db; Port=5432; Database=invitationplatform; Username=invitation; Password=$PW; SSL Mode=Disable;"
+          } > .env
+
+      - name: Start the stack
+        run: docker compose -p invitation-e2e -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml up -d --build --wait --wait-timeout 300
+
+      - name: Run the end-to-end suite
+        run: node tests/e2e/e2e.mjs http://localhost:8180 --security
+
+      - name: API logs (on failure)
+        if: failure()
+        run: docker compose -p invitation-e2e -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml logs --tail 200 api
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose -p invitation-e2e -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml down -v
+
   # ── Build and publish ──────────────────────────────────────────────────────
   build:
-    needs: test
+    needs: [test, e2e]
     runs-on: ubuntu-latest
     permissions:
       contents: read

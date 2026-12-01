@@ -1,0 +1,31 @@
+# A throwaway stack for the end-to-end tests, layered over the root docker-compose.yml.
+# Own project name, containers, ports and volumes: it never touches a developer's running stack,
+# and email sending is switched off so a test can never mail anyone.
+#
+#   docker compose -p invitation-e2e -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml up -d --build --wait
+#   node tests/e2e/e2e.mjs http://localhost:8180 --security
+#   docker compose -p invitation-e2e -f docker-compose.yml -f tests/e2e/docker-compose.e2e.yml down -v
+#
+# The root file reads .env; CI writes a minimal one (see .github/workflows/build-images.yml).
+services:
+  api:
+    image: invitation-e2e/api:local
+    container_name: e2e-api
+    environment:
+      SuperAdmin__Email: e2e-admin@example.test
+      SuperAdmin__Password: E2eAdmin!Pass2026
+      SuperAdmin__FirstName: E2E
+      SuperAdmin__LastName: Admin
+      Smtp__Host: ""
+      Smtp__Username: ""
+      Smtp__Password: ""
+    ports: !override
+      - "127.0.0.1:5135:8080"
+  web:
+    image: invitation-e2e/web:local
+    container_name: e2e-web
+    ports: !override
+      - "127.0.0.1:8180:80"
+  db:
+    container_name: e2e-db
+    ports: !override []

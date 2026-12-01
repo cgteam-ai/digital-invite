@@ -1,3 +1,4 @@
+using InvitationPlatform.Api.Services;
 using InvitationPlatform.Api.Services.Media;
 using InvitationPlatform.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -56,14 +57,27 @@ public class AdminMediaController(MediaService media, AppDbContext db) : Control
     {
         if (!await db.Invitations.AnyAsync(i => i.Id == invitationId, ct))
             return NotFound(new { error = "Invitation not found" });
-        return await MediaEndpoints.Upload(this, media, invitationId, file, ct);
+        var result = await MediaEndpoints.Upload(this, media, invitationId, file, ct);
+        if (result is OkObjectResult { Value: Dtos.MediaDto dto })
+            await LogAsync("media.upload", dto.Id, invitationId, new { dto.Kind, dto.OriginalFileName }, ct);
+        return result;
+    }
+
+    /// <summary>Team uploads and deletions go in the activity log (see AuditLogger).</summary>
+    private async Task LogAsync(string action, Guid mediaId, Guid invitationId, object? details, CancellationToken ct)
+    {
+        if (HttpContext?.RequestServices?.GetService<AuditLogger>() is not { } audit) return;
+        audit.Add(action, "media", mediaId, invitationId, details);
+        await db.SaveChangesAsync(ct);
     }
 
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid invitationId, Guid id, CancellationToken ct)
-        => await media.DeleteAsync(invitationId, id, ct)
-            ? Ok(new { ok = true })
-            : NotFound(new { error = "Media not found" });
+    {
+        if (!await media.DeleteAsync(invitationId, id, ct)) return NotFound(new { error = "Media not found" });
+        await LogAsync("media.delete", id, invitationId, null, ct);
+        return Ok(new { ok = true });
+    }
 }
 
 /// <summary>Shared upload handler so the client and admin controllers stay in lock-step.</summary>

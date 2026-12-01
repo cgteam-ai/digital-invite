@@ -31,6 +31,8 @@ public class AuthController(AppDbContext db, JwtTokenService jwt) : ControllerBa
             ? $"New password must be at least {MinPasswordLength} characters"
             : password.Length > MaxPasswordLength ? "New password is too long" : null;
 
+    private AuditLogger? Audit => HttpContext?.RequestServices?.GetService<AuditLogger>();
+
     private string AdminToken(AdminAccount a) =>
         jwt.CreateToken(a.Id, a.Email, a.IsSuperAdmin ? "SuperAdmin" : "Admin", a.FullName, passwordHash: a.PasswordHash);
 
@@ -49,8 +51,18 @@ public class AuthController(AppDbContext db, JwtTokenService jwt) : ControllerBa
             .FirstOrDefaultAsync(a => a.Email.ToLower() == email && a.IsActive);
 
         if (!BCrypt.Net.BCrypt.Verify(req.Password ?? "", admin?.PasswordHash ?? DummyHash) || admin is null)
+        {
+            // Failed team sign-ins are worth seeing (someone trying the admin panel). The address
+            // typed is kept, truncated; the password never is.
+            if (Audit is { } audit)
+            {
+                audit.Add("admin.login_failed", "admin", admin?.Id, details: new { email = email.Length > 256 ? email[..256] : email });
+                await db.SaveChangesAsync();
+            }
             return Unauthorized(new { error = "Invalid credentials" });
+        }
 
+        Audit?.Add("admin.login", "admin", admin.Id, adminId: admin.Id);
         admin.LastLoginAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
 
@@ -159,6 +171,7 @@ public class AuthController(AppDbContext db, JwtTokenService jwt) : ControllerBa
 
         admin.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
         admin.UpdatedAt = DateTime.UtcNow;
+        Audit?.Add("admin.password_change", "admin", admin.Id);
         await db.SaveChangesAsync();
         return Ok(new { ok = true, token = AdminToken(admin) });
     }
@@ -181,6 +194,7 @@ public class AuthController(AppDbContext db, JwtTokenService jwt) : ControllerBa
         if (await db.AdminAccounts.AnyAsync(a => a.Email.ToLower() == email && a.Id != adminId))
             return BadRequest(new { error = "Email already in use" });
 
+        Audit?.Add("admin.email_change", "admin", admin.Id, details: new { from = admin.Email, to = email });
         admin.Email = email;
         admin.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
