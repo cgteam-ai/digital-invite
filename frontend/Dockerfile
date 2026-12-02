@@ -12,7 +12,7 @@
 FROM alpine:3.20 AS site
 WORKDIR /site
 COPY . .
-RUN rm -f Dockerfile .dockerignore nginx.conf
+RUN rm -f Dockerfile .dockerignore nginx.conf security-headers.conf
 
 # ── Runtime stage ─────────────────────────────────────────────────────────────
 FROM nginx:1.27-alpine
@@ -20,6 +20,7 @@ FROM nginx:1.27-alpine
 # Replace the stock default site rather than adding alongside it, so there is
 # exactly one server block and no surprise precedence.
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=site /site /usr/share/nginx/html
 
 EXPOSE 80

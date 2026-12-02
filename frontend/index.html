@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-type="service" data-radius="sharp" data-buttons="tonal" data-motion>
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Éclat — Digital Invitations for Every Celebration</title>
-<meta name="description" content="Elegant digital invitations for weddings, engagements, birthdays and more. Beautiful on any phone, with live RSVP tracking and guest management built in.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Digital Invites: digital invitations for weddings, engagements and birthdays</title>
+<meta name="description" content="Choose an invitation design, add your names, date and venues, and share one link. Guests reply in a tap and you see every answer as it arrives.">
 <script>
   // Backward compatibility: invitations were previously shared as "/index?id=<slug>" (and
   // "?g=<guest>"). The dispatcher now lives at /invitation.html, so forward those links before
@@ -14,271 +14,245 @@
     if (/[?&](id|g|d|demo)=/.test(q)) window.location.replace('/invitation.html' + q);
   })();
 </script>
+<meta name="site-kind" content="other">
+<meta name="page-type" content="service">
+
+<!-- Search and social previews -->
+<link rel="canonical" href="https://digital-invite.net/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Digital Invites">
+<meta property="og:title" content="Digital Invites: digital invitations for weddings, engagements and birthdays">
+<meta property="og:description" content="Choose a design, add your details and share one link. Guests reply in a tap.">
+<meta property="og:url" content="https://digital-invite.net/">
+<meta property="og:image" content="https://digital-invite.net/assets/brand/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Digital Invites logo: an envelope sealed with a heart above the words Digital Invites">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "name": "Digital Invites",
+  "url": "https://digital-invite.net/",
+  "logo": "https://digital-invite.net/assets/brand/icon-192.png",
+  "slogan": "Weddings · Engagements · Celebrations"
+}
+</script>
+
+<!-- Icons: the brand's icon-only mark (ivory envelope on Ink Black) -->
+<link rel="icon" href="/assets/brand/favicon.ico" sizes="48x48">
+<link rel="icon" href="/assets/brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="/assets/brand/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
+<meta name="theme-color" content="#f7f3ea">
+
+<!-- Fonts: the brand's weights, and Cormorant Garamond italic for the landing page's accent lines -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./css/landing.css">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,400;1,500&family=Jost:wght@300;400&display=swap" rel="stylesheet">
+
+<!-- The design kit (layout, nav, buttons, forms, motion), then the brand layer on top of it.
+     nginx caches CSS for a week: bump ?v= on site.css whenever it changes. -->
+<link rel="stylesheet" href="/assets/kit/system.css">
+<link rel="stylesheet" href="/assets/kit/ui/cards.css">
+<link rel="stylesheet" href="/assets/kit/motion/motion.css">
+<link rel="stylesheet" href="/assets/kit/layout/layout.css">
+<link rel="stylesheet" href="/css/site.css?v=2026111502">
+<link rel="stylesheet" href="/css/home.css?v=2026111601">
+<!-- The hero's entrance: set before the first paint so its words wait for motion.js instead of
+     flashing; the 700ms mark shows them anyway if the script is late. -->
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
 </head>
 <body>
+<!-- type: service
+     The landing page: hero, designs, how it works, features, questions, request, then the close and
+     footer, the one Ink Black ground. Sections are as tall as their content (css/home.css); palette and
+     type from the Brand Guidelines, with Cormorant Garamond italic for the accent lines. -->
 
-<!-- ═══ HEADER ═══ -->
-<header class="site-header" id="header">
-  <div class="wrap nav">
-    <a class="brand" href="#top">
-      <span class="brand-mark">É</span>
-      <span class="brand-name">Éclat<small>Digital Invitations</small></span>
-    </a>
-    <nav class="nav-links" id="navLinks">
-      <a href="#templates">Templates</a>
-      <a href="#how">How It Works</a>
-      <a href="#features">Features</a>
-      <a href="#faq">FAQ</a>
-      <a href="#contact">Contact</a>
-      <a class="btn btn-primary btn-sm" href="#contact">Request a Demo</a>
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="#top"><img src="/assets/brand/logo-black.webp" alt="Digital Invites" width="400" height="33"></a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="#designs">Designs</a></div>
+      <div class="nav__item"><a class="nav__link" href="#steps">Steps</a></div>
+      <div class="nav__item"><a class="nav__link" href="#features">Features</a></div>
+      <div class="nav__item"><a class="nav__link" href="#questions">Questions</a></div>
     </nav>
-    <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-        <path d="M3 6h18M3 12h18M3 18h18"/>
-      </svg>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="#request">Request a Demo</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
     </button>
   </div>
 </header>
 
 <main id="top">
 
-  <!-- ═══ HERO ═══ -->
-  <section class="hero">
-    <div class="wrap hero-grid">
-      <div>
-        <p class="eyebrow">Invitations, reimagined</p>
-        <h1>Your celebration deserves more than <em>paper</em>.</h1>
-        <p class="lead">
-          Éclat turns your wedding, engagement or birthday into a beautiful mobile invitation —
-          shared in a single link, opened anywhere, and answered in one tap. Track every RSVP
-          as it arrives, without a spreadsheet in sight.
-        </p>
-        <div class="hero-actions">
-          <a class="btn btn-primary" href="#templates">View Templates</a>
-          <a class="btn btn-gold" href="#contact">Request a Demo</a>
-          <a class="btn btn-ghost" href="#contact">Contact Us</a>
+  <!-- ═══ HERO: the words and three facts beside one invitation on a phone that scrolls itself ═══ -->
+  <section class="hero hero--split home-hero" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="hero__text span-6">
+        <p class="hero__kicker">Weddings · Engagements · Celebrations</p>
+        <h1 id="hero-h">Digital invitations for every celebration</h1>
+        <p class="accent">Made to be opened, kept and remembered.</p>
+        <p class="hero__lead">Choose one of our designs and we set it up with your names, date and venues. Guests open one link on their phone and reply in a tap.</p>
+        <div class="btn-row"><a class="btn btn--primary" href="#request">Request a Demo</a><a class="btn btn--secondary" href="#designs">See the designs</a></div>
+      </div>
+      <div class="hero__media hero-stage span-6 start-7">
+        <div class="hero-stage__halo" aria-hidden="true"></div>
+        <figure class="device hero-device" id="heroDevice">
+          <span class="device__screen">
+            <img class="hero-device__poster" src="/assets/showcase/hero-screen.webp" width="560" height="1212" fetchpriority="high" decoding="async" alt="A wedding invitation for Isabella and Nicolas on a phone: the couple in an oval portrait, the date, the cathedral and a Kindly reply button">
+            <img class="hero-device__strip" data-src="/assets/showcase/hero-strip.webp" width="560" height="4848" alt="" aria-hidden="true">
+          </span>
+        </figure>
+        <div class="note note--a" aria-hidden="true">
+          <span class="note__icon"><svg viewBox="0 0 20 20"><path d="M8.5 11.5l3-3"/><path d="M9.5 6.5l1.2-1.2a2.8 2.8 0 014 4l-1.2 1.2"/><path d="M10.5 13.5l-1.2 1.2a2.8 2.8 0 01-4-4l1.2-1.2"/></svg></span>
+          <span class="note__k">Personal link</span><span class="note__v">Made for Rania &amp; Karim</span>
         </div>
-        <div class="hero-stats">
-          <div><b>1 link</b><span>Share anywhere</span></div>
-          <div><b>&lt;2s</b><span>Mobile load time</span></div>
-          <div><b>100%</b><span>Yours to customise</span></div>
+        <div class="note note--b" aria-hidden="true">
+          <span class="note__icon"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M6.8 10.2l2.2 2.2 4.2-4.6"/></svg></span>
+          <span class="note__k">Reply received</span><span class="note__v">Attending · 2 guests</span>
+        </div>
+        <div class="note note--c" aria-hidden="true">
+          <span class="note__icon"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.2"/><circle cx="10" cy="3.2" r="1.3"/><circle cx="10" cy="16.8" r="1.3"/><circle cx="3.2" cy="10" r="1.3"/><circle cx="16.8" cy="10" r="1.3"/></svg></span>
+          <span class="note__k">On the day</span><span class="note__v">Table 6 · Seat 3</span>
         </div>
       </div>
+    </div></div>
+  </section>
 
-      <!-- Pure-CSS phone mock: zero image payload, instant first paint -->
-      <div class="phone-stage">
-        <div class="phone">
-          <div class="phone-notch"></div>
-          <div class="phone-screen">
-            <p class="phone-eyebrow">Save the date</p>
-            <p class="phone-names">Nadia<span class="phone-amp">&amp;</span>Karim</p>
-            <div class="phone-rule"></div>
-            <p class="phone-date">19 June 2035 · Beirut</p>
-            <!-- Showcase only: counts down to a fixed sample date in the browser. Not linked to the
-                 admin, the API or any real invitation. -->
-            <div class="phone-cd" data-demo-countdown="2035-06-19T00:00:00">
-              <div><b data-u="d">3203</b><small>Days</small></div>
-              <div><b data-u="h">00</b><small>Hrs</small></div>
-              <div><b data-u="m">00</b><small>Min</small></div>
-            </div>
+  <!-- ═══ DESIGNS: one occasion at a time; the cards are filled by the script from the TEMPLATES catalogue ═══ -->
+  <section class="section home-designs" id="designs" aria-labelledby="designs-h">
+    <div class="wrap">
+      <div class="head-c" data-rise>
+        <p class="t-label kicker" id="designs-h">The collection</p>
+        <p class="accent">Find the one that feels like your day.</p>
+      </div>
+      <div class="chips" id="tplFilter" role="group" aria-label="Show the designs for one occasion"></div>
+      <!-- Phones only: three ways to show the designs (the script remembers the choice on this device). -->
+      <div class="viewbar" role="group" aria-label="Choose how the designs are shown">
+        <span class="viewbar__label" aria-hidden="true">View</span>
+        <div class="viewseg">
+          <button type="button" class="viewseg__btn" data-view="grid" aria-pressed="false" title="Grid" aria-label="Grid: one large design a row"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="1.5" width="10" height="13" rx="1.6"/></svg></button>
+          <button type="button" class="viewseg__btn" data-view="carousel" aria-pressed="true" title="Carousel" aria-label="Carousel: swipe through the designs"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="2" width="7" height="12" rx="1.3"/><path d="M1.5 4.5v7M14.5 4.5v7"/></svg></button>
+          <button type="button" class="viewseg__btn" data-view="compact" aria-pressed="false" title="Compact" aria-label="Compact: two designs a row"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg></button>
+        </div>
+      </div>
+      <div class="cards" id="tplGrid" data-view="carousel"></div>
+      <p class="swipe-hint" aria-hidden="true">Swipe to see more</p>
+    </div>
+  </section>
+
+  <!-- ═══ HOW IT WORKS: three steps as tabs that advance on their own, beside the picture of each ═══ -->
+  <section class="section home-journey" id="steps" aria-labelledby="steps-h">
+    <div class="wrap">
+      <div class="head-c" data-rise>
+        <p class="t-label kicker">How it works</p>
+        <h2 id="steps-h">Three steps from design to replies</h2>
+        <p class="accent">We set everything up. You simply share.</p>
+      </div>
+      <div class="journey" data-journey>
+        <ol class="journey__steps" role="tablist" aria-label="The three steps">
+          <li role="presentation"><button type="button" class="journey__tab" role="tab" id="jt-1" aria-controls="jp-1" aria-selected="true">
+            <span class="journey__num" aria-hidden="true">01</span><span class="journey__title">Choose a design</span>
+            <span class="journey__text">Start from a design for a wedding, an engagement, a birthday, a baby shower or a graduation.</span>
+            <span class="journey__bar" aria-hidden="true"><i></i></span></button></li>
+          <li role="presentation"><button type="button" class="journey__tab" role="tab" id="jt-2" aria-controls="jp-2" aria-selected="false" tabindex="-1">
+            <span class="journey__num" aria-hidden="true">02</span><span class="journey__title">Send your invitation details</span>
+            <span class="journey__text">Names, date, venues, photos, timeline and music. We set up the invitation and send you a sample to check.</span>
+            <span class="journey__bar" aria-hidden="true"><i></i></span></button></li>
+          <li role="presentation"><button type="button" class="journey__tab" role="tab" id="jt-3" aria-controls="jp-3" aria-selected="false" tabindex="-1">
+            <span class="journey__num" aria-hidden="true">03</span><span class="journey__title">Share the invitation link</span>
+            <span class="journey__text">Send it by WhatsApp, SMS or email, or give each guest a link of their own. Replies show as they arrive.</span>
+            <span class="journey__bar" aria-hidden="true"><i></i></span></button></li>
+        </ol>
+        <div class="journey__stage">
+          <figure class="journey__panel is-on" role="tabpanel" id="jp-1" aria-labelledby="jt-1"><img src="/assets/showcase/step-choose.webp" srcset="/assets/showcase/step-choose-536.webp 536w, /assets/showcase/step-choose.webp 1072w" sizes="(max-width: 1023px) 92vw, 640px" alt="Two invitation designs on phone screens: an engagement save-the-date for Yasmine and Omar, and a baby shower invitation" width="1072" height="1260" loading="lazy" decoding="async"></figure>
+          <figure class="journey__panel" role="tabpanel" id="jp-2" aria-labelledby="jt-2" aria-hidden="true"><img src="/assets/showcase/step-details.webp" srcset="/assets/showcase/step-details-536.webp 536w, /assets/showcase/step-details.webp 1072w" sizes="(max-width: 1023px) 92vw, 640px" alt="Two screens of one wedding invitation: the families' names with a countdown to the day, and the ceremony venue" width="1072" height="1260" loading="lazy" decoding="async"></figure>
+          <figure class="journey__panel" role="tabpanel" id="jp-3" aria-labelledby="jt-3" aria-hidden="true"><img src="/assets/showcase/step-reply.webp" srcset="/assets/showcase/step-reply-536.webp 536w, /assets/showcase/step-reply.webp 1072w" sizes="(max-width: 1023px) 92vw, 640px" alt="The reply form inside an invitation: a guest accepts for two and leaves a note, then picks how many are coming in one tap" width="1072" height="1260" loading="lazy" decoding="async"></figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ FEATURES: a picture of two invitation screens beside six cards ═══ -->
+  <section class="section home-features" id="features" aria-labelledby="features-h">
+    <div class="wrap">
+      <div class="head-c" data-rise>
+        <p class="t-label kicker">The details</p>
+        <h2 id="features-h">Features in every invitation</h2>
+        <p class="accent">Everything your guests need, in one beautiful link.</p>
+      </div>
+      <div class="bento">
+        <figure class="bento__visual" data-rise><img src="/assets/showcase/features.webp" srcset="/assets/showcase/features-640.webp 640w, /assets/showcase/features.webp 1280w" sizes="(max-width: 1023px) 92vw, 520px" alt="Two invitation screens: the order of the day with a photo gallery, and a wedding invitation opening on a photograph of the couple" width="1280" height="1484" loading="lazy" decoding="async"></figure>
+        <ul class="bento__list">
+          <li class="fcard" data-rise><svg class="fcard__icon" viewBox="0 0 44 44" aria-hidden="true"><circle pathLength="1" cx="22" cy="22" r="15"/><path pathLength="1" d="M15.5 22.5l4.5 4.5 9-10"/></svg>
+            <h3 class="fcard__name">Collects replies in one tap</h3><p>Guests accept or decline, say how many are coming and leave you a note.</p></li>
+          <li class="fcard" data-rise style="--d: 90ms"><svg class="fcard__icon" viewBox="0 0 44 44" aria-hidden="true"><path pathLength="1" d="M18.5 25.5l7-7"/><path pathLength="1" d="M20 14l3-3a6 6 0 018.5 8.5l-3 3"/><path pathLength="1" d="M24 30l-3 3a6 6 0 01-8.5-8.5l3-3"/></svg>
+            <h3 class="fcard__name">Gives each guest a personal link</h3><p>Import your list and every guest opens an invitation with their own name.</p></li>
+          <li class="fcard" data-rise style="--d: 180ms"><svg class="fcard__icon" viewBox="0 0 44 44" aria-hidden="true"><circle pathLength="1" cx="22" cy="22" r="7"/><circle pathLength="1" cx="22" cy="8.5" r="2.5"/><circle pathLength="1" cx="22" cy="35.5" r="2.5"/><circle pathLength="1" cx="8.5" cy="22" r="2.5"/><circle pathLength="1" cx="35.5" cy="22" r="2.5"/></svg>
+            <h3 class="fcard__name">Seats guests at tables</h3><p>Plan the tables, then guests find theirs with a code on the day.</p></li>
+          <li class="fcard" data-rise style="--d: 270ms"><svg class="fcard__icon" viewBox="0 0 44 44" aria-hidden="true"><path pathLength="1" d="M22 37s-11-10-11-19a11 11 0 0122 0c0 9-11 19-11 19z"/><circle pathLength="1" cx="22" cy="18" r="4"/></svg>
+            <h3 class="fcard__name">Opens directions to each venue</h3><p>The ceremony and the reception each open on the map.</p></li>
+          <li class="fcard" data-rise style="--d: 360ms"><svg class="fcard__icon" viewBox="0 0 44 44" aria-hidden="true"><path pathLength="1" d="M14 7h16M14 37h16"/><path pathLength="1" d="M15.5 7c0 8 13 9 13 15s-13 7-13 15"/><path pathLength="1" d="M28.5 7c0 8-13 9-13 15s13 7 13 15"/></svg>
+            <h3 class="fcard__name">Counts down to the day</h3><p>A live countdown and the timeline of the day sit inside the invitation.</p></li>
+          <li class="fcard" data-rise style="--d: 450ms"><svg class="fcard__icon" viewBox="0 0 44 44" aria-hidden="true"><rect pathLength="1" x="7" y="9" width="30" height="24" rx="3"/><circle pathLength="1" cx="15.5" cy="17" r="2.8"/><path pathLength="1" d="M37 28l-9-9-15 14"/></svg>
+            <h3 class="fcard__name">Shows your photos and plays your music</h3><p>Add a gallery, a song and your gift details.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ QUESTIONS: soft cards that open one by one; the first is open ═══ -->
+  <section class="section home-faq" id="questions" aria-labelledby="questions-h">
+    <div class="wrap">
+      <div class="head-c" data-rise>
+        <p class="t-label kicker">Good to know</p>
+        <h2 id="questions-h">Questions hosts ask</h2>
+        <p>Eight answers about designs, replies, sharing and price.</p>
+      </div>
+      <div class="qa">
+        <details class="qa__item" open><summary>Can the invitation match our event?<span class="qa__icon" aria-hidden="true"></span></summary>
+          <div class="qa__body"><p>Yes. The names, wording, photos, colours, venues, timeline, music and gift details are yours to set. If you need a section we do not have yet, tell us and we will add it for you.</p></div></details>
+        <details class="qa__item"><summary>How do guests reply to the invitation?<span class="qa__icon" aria-hidden="true"></span></summary>
+          <div class="qa__body"><p>Inside the invitation, in one tap. They can say how many are coming, add each guest's name and leave you a message. You see every reply as it arrives.</p></div></details>
+        <details class="qa__item"><summary>Will the invitation open on every phone?<span class="qa__icon" aria-hidden="true"></span></summary>
+          <div class="qa__body"><p>Yes. Guests tap the link and the invitation opens on any phone, tablet or computer. There is nothing to install and nothing to sign up for.</p></div></details>
+        <details class="qa__item"><summary>What do you need to start our invitation?<span class="qa__icon" aria-hidden="true"></span></summary>
+          <div class="qa__body"><p>The occasion, the date, the venues and the names. Your photos, music and guest list can follow once you have seen the sample.</p></div></details>
+        <details class="qa__item"><summary>How do we share the invitation?<span class="qa__icon" aria-hidden="true"></span></summary>
+          <div class="qa__body"><p>You get one link that you can send by WhatsApp, SMS, email or social media. You can also give each guest a link of their own, with their name on the invitation.</p></div></details>
+        <details class="qa__item"><summary>Can each guest get their own invitation link?<span class="qa__icon" aria-hidden="true"></span></summary>
+          <div class="qa__body"><p>Yes. Import your guest list, set the seats for each guest, and everyone gets a link with their name on it. Their reply is matched to them.</p></div></details>
+        <details class="qa__item"><summary>How much does an invitation cost?<span class="qa__icon" aria-hidden="true"></span></summary>
+          <div class="qa__body"><p>The price depends on the design and the features you need. Send us a few details about your event and we reply with a quote within one business day.</p></div></details>
+        <details class="qa__item"><summary>Can we change the invitation after it is sent?<span class="qa__icon" aria-hidden="true"></span></summary>
+          <div class="qa__body"><p>Yes. Tell us what changed and we update the invitation. The link your guests already have stays the same.</p></div></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ REQUEST: the form posts to /api/public/demo-request (see the script below). Field names are
+       the API's contract: name, eventType, email, phone, company, message. ═══ -->
+  <section class="section home-request" id="request" aria-labelledby="request-h">
+    <div class="wrap">
+      <div class="request-card" data-rise>
+        <div class="request-card__form">
+          <div class="section-head">
+            <p class="t-label kicker">Request a demo</p>
+            <h2 id="request-h">Your demo invitation</h2>
+            <p>Tell us about your celebration. We send you a demo: a live sample invitation to open on your phone.</p>
           </div>
-        </div>
-        <div class="float-card float-rsvp"><span class="dot-ok"></span><span><b>84</b> guests attending</span></div>
-        <div class="float-card float-guests"><span><b>RSVP</b> just received</span></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══ WHY CHOOSE US ═══ -->
-  <section class="section alt" id="why">
-    <div class="wrap">
-      <div class="section-head reveal">
-        <p class="eyebrow">Why Éclat</p>
-        <h2>Everything your invitation should be</h2>
-        <p>Designed for the way guests actually receive invitations today — on a phone, in a message, moments before they reply.</p>
-      </div>
-      <div class="grid grid-3">
-        <article class="card reveal">
-          <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-7-10a7 7 0 0 1 14 0c0 5.5-7 10-7 10z"/><circle cx="12" cy="11" r="2.5"/></svg></div>
-          <h3>Beautiful by design</h3>
-          <p>Typography, spacing and motion crafted like stationery — not a form with a photo on top.</p>
-        </article>
-        <article class="card reveal">
-          <div class="icon"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg></div>
-          <h3>Made for mobile</h3>
-          <p>Over 99% of guests open invitations on a phone. Every template is built mobile-first and tested there.</p>
-        </article>
-        <article class="card reveal">
-          <div class="icon"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></div>
-          <h3>Effortless RSVP</h3>
-          <p>One tap to accept or decline. Party size, guest names and messages captured automatically.</p>
-        </article>
-        <article class="card reveal">
-          <div class="icon"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg></div>
-          <h3>Guest management</h3>
-          <p>Import your list, give every guest a personal link, and see exactly who has replied.</p>
-        </article>
-        <article class="card reveal">
-          <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></div>
-          <h3>Fully customisable</h3>
-          <p>Your names, colours, photos, music and schedule — every section is yours to shape.</p>
-        </article>
-        <article class="card reveal">
-          <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 12v8h16v-8"/><path d="M12 16V3"/><path d="m8 7 4-4 4 4"/></svg></div>
-          <h3>Share in seconds</h3>
-          <p>One link for WhatsApp, SMS or email. No app to install, nothing for guests to sign up to.</p>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══ TEMPLATES ═══ -->
-  <section class="section" id="templates">
-    <div class="wrap">
-      <div class="section-head reveal">
-        <p class="eyebrow">The collection</p>
-        <h2>Templates for every occasion</h2>
-        <p>Start from a design you love, then make it entirely your own. Tap any preview to open a live sample invitation.</p>
-      </div>
-
-      <div class="filter-row" id="tplFilter"></div>
-      <div class="tpl-groups" id="tplGrid"></div>
-    </div>
-  </section>
-
-  <!-- ═══ HOW IT WORKS ═══ -->
-  <section class="section alt" id="how">
-    <div class="wrap">
-      <div class="section-head reveal">
-        <p class="eyebrow">Simple from start to finish</p>
-        <h2>How it works</h2>
-      </div>
-      <div class="steps">
-        <div class="step reveal">
-          <div class="step-num"></div>
-          <h3>Choose a template</h3>
-          <p>Pick the design that matches your celebration — wedding, engagement, birthday and more.</p>
-        </div>
-        <div class="step reveal">
-          <div class="step-num"></div>
-          <h3>Customise your invitation</h3>
-          <p>Add your names, date, venues, photos, timeline and music. We handle the polish.</p>
-        </div>
-        <div class="step reveal">
-          <div class="step-num"></div>
-          <h3>Share with your guests</h3>
-          <p>Send one link — or a personal link per guest — and watch the replies arrive live.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══ FEATURES ═══ -->
-  <section class="section" id="features">
-    <div class="wrap">
-      <div class="section-head reveal">
-        <p class="eyebrow">Built in</p>
-        <h2>Thoughtful features, no clutter</h2>
-        <p>Everything you need to invite, inform and delight your guests.</p>
-      </div>
-      <div class="grid grid-4">
-        <div class="feat reveal"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><div><h4>Live RSVP tracking</h4><p>Replies appear on your dashboard the moment they are sent.</p></div></div>
-        <div class="feat reveal"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><div><h4>Guest management</h4><p>Import a list, set seats per guest, export results.</p></div></div>
-        <div class="feat reveal"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="m21 17-5-5-4 4"/></svg><div><h4>Photo galleries</h4><p>Share your favourite moments in an elegant gallery.</p></div></div>
-        <div class="feat reveal"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><h4>Countdown timer</h4><p>Build anticipation with a live countdown to the day.</p></div></div>
-        <div class="feat reveal"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-7-10a7 7 0 0 1 14 0c0 5.5-7 10-7 10z"/><circle cx="12" cy="11" r="2.5"/></svg><div><h4>Interactive maps</h4><p>One tap opens directions to every venue.</p></div></div>
-        <div class="feat reveal"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><div><h4>Event timeline</h4><p>Show guests exactly how the day will unfold.</p></div></div>
-        <div class="feat reveal"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg><div><h4>Mobile responsive</h4><p>Flawless on iPhone, Android and tablets alike.</p></div></div>
-        <div class="feat reveal"><svg viewBox="0 0 24 24"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg><div><h4>Background music</h4><p>Set the mood with a track that plays as guests scroll.</p></div></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══ TESTIMONIALS (placeholder) ═══
-       Hidden until real customer reviews are available. Remove the `hidden` attribute (and
-       restore the nav link in the footer) once this is wired up to live testimonials. -->
-  <section class="section alt" id="testimonials" hidden>
-    <div class="wrap">
-      <div class="section-head reveal">
-        <p class="eyebrow">Kind words</p>
-        <h2>What our couples say</h2>
-      </div>
-      <div class="grid grid-3">
-        <blockquote class="quote reveal">
-          <div class="mark">&ldquo;</div>
-          <p>This space is reserved for a client review. Share your experience after your event and it will appear here.</p>
-          <div class="who"><span class="avatar">—</span><span><b>Your name here</b><span>Wedding · 2027</span></span></div>
-        </blockquote>
-        <blockquote class="quote reveal">
-          <div class="mark">&ldquo;</div>
-          <p>This space is reserved for a client review. Share your experience after your event and it will appear here.</p>
-          <div class="who"><span class="avatar">—</span><span><b>Your name here</b><span>Engagement · 2027</span></span></div>
-        </blockquote>
-        <blockquote class="quote reveal">
-          <div class="mark">&ldquo;</div>
-          <p>This space is reserved for a client review. Share your experience after your event and it will appear here.</p>
-          <div class="who"><span class="avatar">—</span><span><b>Your name here</b><span>Birthday · 2027</span></span></div>
-        </blockquote>
-      </div>
-      <p class="placeholder-note">Testimonials are placeholders and will be replaced with real client reviews.</p>
-    </div>
-  </section>
-
-  <!-- ═══ FAQ ═══ -->
-  <section class="section" id="faq">
-    <div class="wrap">
-      <div class="section-head reveal">
-        <p class="eyebrow">Good to know</p>
-        <h2>Frequently asked questions</h2>
-      </div>
-      <div class="faq reveal">
-        <details open>
-          <summary>Can the invitation be customised to match our event?</summary>
-          <p>Yes. Every section — names, wording, photos, colours, venues, timeline, music and gift details — is tailored to your celebration. If you need a section we don't offer yet, tell us and we'll build it in.</p>
-        </details>
-        <details>
-          <summary>How does the RSVP work?</summary>
-          <p>Guests reply directly inside the invitation with a single tap. They can confirm how many people are attending, add each guest's name and leave you a message. Every reply appears instantly on your private dashboard.</p>
-        </details>
-        <details>
-          <summary>Will it work on every phone?</summary>
-          <p>Yes. Invitations are built mobile-first and tested on iPhone, Android and tablets. There is no app to install — guests simply open the link in whatever browser they already use.</p>
-        </details>
-        <details>
-          <summary>How do we share the invitation?</summary>
-          <p>You get one link that works everywhere: WhatsApp, SMS, email or social media. You can also generate a personal link for each guest so their name appears on their own invitation.</p>
-        </details>
-        <details>
-          <summary>Can we send personal links to each guest?</summary>
-          <p>Absolutely. Import your guest list, set how many seats each guest is allowed, and every guest receives their own link. Their RSVP is matched to them automatically.</p>
-        </details>
-        <details>
-          <summary>How much does it cost?</summary>
-          <p>Pricing depends on the template and the features you need. Get in touch with a few details about your event and we'll send a tailored quote — no obligation.</p>
-        </details>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══ CONTACT ═══ -->
-  <section class="section alt" id="contact">
-    <div class="wrap">
-      <div class="section-head reveal">
-        <p class="eyebrow">Let's talk</p>
-        <h2>Request a demo</h2>
-        <p>Tell us about your celebration and we'll send you a live sample invitation.</p>
-      </div>
-
-      <div class="contact-grid">
-        <form class="reveal" id="contactForm" novalidate>
-          <div class="field-row">
+          <form class="request-form" id="contactForm" novalidate>
             <div class="field">
               <label for="cf-name">Your name</label>
-              <input type="text" id="cf-name" name="name" autocomplete="name" required>
+              <input type="text" id="cf-name" name="name" autocomplete="name" required aria-describedby="cf-name-err">
+              <p class="field__error" id="cf-name-err" hidden>Please tell us your name.</p>
             </div>
             <div class="field">
               <label for="cf-event">Event type</label>
@@ -292,101 +266,79 @@
                 <option>Other</option>
               </select>
             </div>
-          </div>
-          <div class="field-row">
             <div class="field">
               <label for="cf-email">Email</label>
-              <input type="email" id="cf-email" name="email" autocomplete="email">
+              <input type="email" id="cf-email" name="email" autocomplete="email" inputmode="email" aria-describedby="cf-contact-err">
+              <p class="field__error" id="cf-contact-err" hidden>Please leave an email address or a phone number so we can reply.</p>
             </div>
             <div class="field">
               <label for="cf-phone">Phone</label>
-              <input type="tel" id="cf-phone" name="phone" autocomplete="tel">
+              <input type="tel" id="cf-phone" name="phone" autocomplete="tel" aria-describedby="cf-contact-err">
             </div>
-          </div>
-          <div class="field">
-            <label for="cf-company">Company / Organisation <span style="opacity:.55">(optional)</span></label>
-            <input type="text" id="cf-company" name="company" autocomplete="organization">
-          </div>
-          <div class="field">
-            <label for="cf-msg">Tell us about your event</label>
-            <textarea id="cf-msg" name="message" placeholder="Date, venue, roughly how many guests…"></textarea>
-          </div>
-          <button class="btn btn-primary" type="submit" id="cfSubmit">Send Request</button>
-          <p class="form-note" id="cfNote">We reply within one business day. Please include an email or a phone number.</p>
-        </form>
-
-        <aside class="reveal">
-          <!-- Contact details are managed in the admin panel and injected at runtime;
-               anything left blank there is simply not rendered here. -->
-          <div class="contact-list" id="contactList"></div>
-
-          <div id="socialsWrap" hidden>
-            <h4 class="eyebrow" style="margin-bottom:.7rem;">Follow us</h4>
-            <div class="socials" id="socials"></div>
-          </div>
-
-          <div class="map-holder" id="mapHolder" hidden></div>
-        </aside>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══ CTA BAND ═══ -->
-  <section class="section cta-band">
-    <div class="wrap">
-      <h2>Ready to send something beautiful?</h2>
-      <p>Browse the collection, or tell us about your event and we'll prepare a personalised sample for you.</p>
-      <div class="hero-actions" style="justify-content:center;">
-        <a class="btn btn-gold" href="#templates">View Templates</a>
-        <a class="btn btn-ghost" href="#contact">Request a Demo</a>
+            <div class="field field--full">
+              <label for="cf-company">Company or organisation (optional)</label>
+              <input type="text" id="cf-company" name="company" autocomplete="organization">
+            </div>
+            <div class="field field--full">
+              <label for="cf-msg">About your event</label>
+              <textarea id="cf-msg" name="message" placeholder="Date, venue, roughly how many guests"></textarea>
+            </div>
+            <div class="btn-row"><button class="btn btn--primary" type="submit" id="cfSubmit">Request a Demo</button></div>
+            <p class="form__status" id="cfNote" role="status" data-form-status></p>
+            <p class="t-small">We reply within one business day. By sending this request you agree to our <a href="/terms-and-conditions.html">Terms</a> and <a href="/privacy-policy.html">Privacy Policy</a>.</p>
+          </form>
+        </div>
+        <!-- Holds a picture by default. If a map is set in Admin → Landing Page Contact Details,
+             the script puts that map here instead. -->
+        <div class="request-card__aside request-pic" id="mapHolder">
+          <img src="/assets/showcase/request.webp" srcset="/assets/showcase/request-688.webp 688w, /assets/showcase/request.webp 1376w" sizes="(max-width: 1023px) 92vw, 480px" alt="Three more designs: an engagement invitation with a torn-edge photograph, a wedding invitation set as a newspaper front page, and an engagement invitation with two overlapping circles" width="1376" height="1144" loading="lazy" decoding="async">
+        </div>
       </div>
     </div>
   </section>
 </main>
 
-<!-- ═══ FOOTER ═══ -->
-<footer class="site-footer">
+<!-- ═══ CLOSE + FOOTER: the page's one Ink Black ground, at the very end ═══ -->
+<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
   <div class="wrap">
-    <div class="footer-grid">
-      <div>
-        <a class="brand" href="#top" style="margin-bottom:.9rem;">
-          <span class="brand-mark">É</span>
-          <span class="brand-name">Éclat<small>Digital Invitations</small></span>
-        </a>
-        <p style="max-width:22rem;">Elegant digital invitations for the moments that matter — designed, customised and delivered in a single link.</p>
+    <div class="closing__cta close--type">
+      <div class="section-head">
+        <h2 id="close-h">An invitation for your date</h2>
+        <p>Send us the occasion and the date. We reply within one business day.</p>
       </div>
-      <div>
-        <h4>Explore</h4>
-        <ul>
-          <li><a href="#templates">Templates</a></li>
-          <li><a href="#how">How It Works</a></li>
-          <li><a href="#features">Features</a></li>
-          <!-- Restore alongside the testimonials section once reviews are live.
-          <li><a href="#testimonials">Reviews</a></li> -->
-        </ul>
-      </div>
-      <div>
-        <h4>Support</h4>
-        <ul>
-          <li><a href="#faq">FAQ</a></li>
-          <li><a href="#contact">Contact Us</a></li>
-          <li><a href="#contact">Request a Demo</a></li>
-        </ul>
-      </div>
-      <div>
-        <h4>Legal</h4>
-        <ul>
-          <li><a href="#" onclick="return legalNote(event)">Privacy Policy</a></li>
-          <li><a href="#" onclick="return legalNote(event)">Terms of Service</a></li>
-        </ul>
-      </div>
+      <a class="btn btn--primary btn--xl btn--wide" href="#request">Request a Demo<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
     </div>
-    <div class="footer-bottom">
-      <span>&copy; <span id="year">2027</span> Éclat Digital Invitations. All rights reserved.</span>
-      <span>Made with care in Beirut.</span>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="#top"><img src="/assets/brand/logo-ivory.webp" alt="Digital Invites" width="400" height="33" loading="lazy"></a>
+          <p class="t-small">Digital invitations for weddings, engagements and celebrations, shared in one link.</p>
+          <!-- Filled from Admin → Landing Page Contact Details; stays hidden while there is nothing to show. -->
+          <ul class="footer__contact" id="contactList" hidden></ul>
+        </div>
+        <!-- Filled by the script: one entry per occasion, each opening the designs on that occasion. -->
+        <div class="span-3 footer__col"><h3>Occasions</h3><ul id="footerOccasions"></ul></div>
+        <div class="span-3 footer__col"><h3>Invitations</h3><ul><li><a href="#designs">Designs</a></li><li><a href="#steps">Steps</a></li><li><a href="#features">Features</a></li><li><a href="#questions">Questions</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Legal</h3><ul><li><a href="/terms-and-conditions.html">Terms and Conditions</a></li><li><a href="/privacy-policy.html">Privacy Policy</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; <span id="year">2026</span> Digital Invites</span>
+        <div class="socials" id="socials"></div>
+      </div>
     </div>
   </div>
 </footer>
+
+<!-- Shown only when a WhatsApp number is set in Admin → Landing Page Contact Details. -->
+<a class="wa-float" id="waFloat" href="#" data-label="Chat with us" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp (opens in a new tab)" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 00-7.8 13.5L3 21l4.6-1.2A9 9 0 1012 3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.2 7.8c.3-.6.9-.6 1.2 0l.7 1.6c.1.3 0 .6-.2.8l-.6.6c.6 1.2 1.6 2.2 2.8 2.8l.6-.6c.2-.2.5-.3.8-.2l1.6.7c.6.3.6.9 0 1.2-.8.6-1.8.9-2.8.5-2.4-.9-4.3-2.8-5.2-5.2-.3-1 0-2 .5-2.8z"/></svg>
+</a>
+
+<!-- Phones: the main action stays in reach at the foot of the screen once the hero's own button
+     has scrolled away (the kit's script shows and hides it). -->
+<nav class="actionbar" aria-label="Quick actions">
+  <a class="btn btn--primary" href="#request">Request a Demo</a>
+</nav>
 
 <script>
 // ── Template catalogue ────────────────────────────────────────────────────────
@@ -397,6 +349,11 @@ const TEMPLATES = [
     name: 'Elegant Noir', event: 'Wedding', category: 'wedding', key: 'elegant-noir',
     desc: 'A dark, cinematic invitation with script typography, an envelope opening and a scrolling story.',
     thumb: '/assets/elegant-noir/thumb.jpg'
+  },
+  {
+    name: 'Blush Lilac', event: 'Wedding', category: 'wedding', key: 'blush-lilac',
+    desc: 'Lavender and blush: a ribbon-tied envelope that opens and the couple’s photo behind the countdown.',
+    thumb: '/assets/blush-lilac/thumb.jpg'
   },
   {
     name: 'Serene Beige', event: 'Wedding', category: 'wedding', key: 'serene-beige',
@@ -537,116 +494,232 @@ const TEMPLATES = [
 
 // The showcase is organised by occasion, in this order.
 const CATEGORY_ORDER = ['Wedding', 'Engagement', 'Birthday', 'Baby Shower', 'Graduation'];
-const CATEGORY_BLURB = {
-  'Wedding':     'From classic and romantic to modern and editorial.',
-  'Engagement':  'For the evening you say yes, in whatever style suits you both.',
-  'Birthday':    'Kids, teens and milestone birthdays — playful to black-tie.',
-  'Baby Shower': 'Gentle or bright, and never only pink or blue.',
-  'Graduation':  'Academic and elegant, or loud and celebratory.'
-};
 
 const esc = s => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-let tplFilter = 'All';
+// ── Designs ──────────────────────────────────────────────────────────────────
+// The catalogue above drives everything here: the occasion filter, the cards and the footer's
+// occasion links. Adding a template to TEMPLATES is
+// all a new design needs. Phones, tablets and desktops work the same way: one occasion at a time,
+// opening on the first.
+const tplFilterRow = document.getElementById('tplFilter');
+const tplGrid = document.getElementById('tplGrid');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+// Shown in the catalogue's own order: one occasion after another.
+const DESIGNS = CATEGORY_ORDER.flatMap(ev => TEMPLATES.filter(t => t.event === ev));
+const OCCASIONS = CATEGORY_ORDER.filter(ev => DESIGNS.some(t => t.event === ev));
+let tplFilter = OCCASIONS[0];
 
 function templateUrl(t) {
   return `/templates/${t.category}/${t.key}/index.html?demo=${encodeURIComponent(t.key)}`;
 }
 
-function renderFilter() {
-  const types = ['All', ...new Set(TEMPLATES.map(t => t.event))];
-  document.getElementById('tplFilter').innerHTML = types.map(t =>
-    `<button class="filter-chip ${t === tplFilter ? 'active' : ''}" data-filter="${esc(t)}">${esc(t)}</button>`
+// Each design has a portrait card.webp (its first screen on a phone) beside its thumb.jpg. A
+// template added with only a thumbnail still shows: the card falls back to the thumbnail.
+const cardImage = t => t.thumb.replace(/[^/]+$/, 'card.webp');
+const ARROW_OUT = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 8.5l5-5M4.5 3.5h4v4"/></svg>';
+const ARROW = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h8.5M7 3l3 3-3 3"/></svg>';
+
+function card(t) {
+  const url = esc(templateUrl(t));
+  return `
+    <article class="dcard" data-event="${esc(t.event)}">
+      <a class="dcard__stage" href="${url}" target="_blank" rel="noopener" aria-label="${esc(t.name)}, ${esc(t.event.toLowerCase())} design: open a live sample in a new tab">
+        <span class="device"><span class="device__screen"><img src="${esc(cardImage(t))}" data-fallback="${esc(t.thumb)}" alt="" width="440" height="952" loading="lazy" decoding="async"></span></span>
+        <span class="dcard__view" aria-hidden="true">View live sample</span>
+      </a>
+      <div class="dcard__body">
+        <p class="dcard__event">${esc(t.event)}</p>
+        <h3 class="dcard__name">${esc(t.name)}</h3>
+        <p class="dcard__desc">${esc(t.desc || '')}</p>
+        <div class="dcard__actions">
+          <a class="dcard__link" href="${url}" target="_blank" rel="noopener">Live sample ${ARROW_OUT}<span class="sr-only"> of ${esc(t.name)} (opens in a new tab)</span></a>
+          <button type="button" class="dcard__req" data-request="${esc(t.key)}">Request ${ARROW}<span class="sr-only"> the ${esc(t.name)} design</span></button>
+        </div>
+      </div>
+    </article>`;
+}
+
+function renderDesigns() {
+  tplGrid.innerHTML = DESIGNS.map(card).join('');
+  // The chips are drawn once; clicks only flip aria-pressed, so keyboard focus stays put.
+  tplFilterRow.innerHTML = OCCASIONS.map(ev =>
+    `<button type="button" class="chip" data-filter="${esc(ev)}" aria-pressed="${ev === tplFilter}">${esc(ev)}</button>`
+  ).join('');
+  // The footer lists the same occasions; each opens the designs on that occasion.
+  document.getElementById('footerOccasions').innerHTML = OCCASIONS.map(ev =>
+    `<li><button type="button" class="linklike" data-occasion="${esc(ev)}">${esc(ev)}</button></li>`
   ).join('');
 }
 
-function renderTemplates() {
-  // One group per occasion, each with its own heading and grid of cards.
-  const groups = CATEGORY_ORDER
-    .filter(ev => tplFilter === 'All' || ev === tplFilter)
-    .map(ev => [ev, TEMPLATES.filter(t => t.event === ev)])
-    .filter(([, list]) => list.length);
-  document.getElementById('tplGrid').innerHTML = groups.map(([ev, list]) => `
-    <section class="tpl-cat" id="cat-${esc(ev.toLowerCase().replace(/\s+/g, '-'))}" aria-label="${esc(ev)} templates">
-      <div class="tpl-cat-head">
-        <h3>${esc(ev)}</h3>
-        <span class="tpl-count">${list.length} ${list.length === 1 ? 'design' : 'designs'}</span>
-        ${CATEGORY_BLURB[ev] ? `<p>${esc(CATEGORY_BLURB[ev])}</p>` : ''}
-      </div>
-      <div class="tpl-grid">${renderCards(list)}</div>
-    </section>`).join('');
+// Only the chosen occasion's designs are shown: the others are hidden (home.css) and `inert`, so
+// they are out of the layout and the Tab order alike. `animate` lets the chosen ones rise in.
+function applyFilter(animate) {
+  let shown = 0;
+  tplGrid.querySelectorAll('.dcard[data-event]').forEach(el => {
+    const on = el.dataset.event === tplFilter;
+    el.toggleAttribute('data-off', !on);
+    el.inert = !on;
+    el.classList.remove('is-enter');
+    if (on) {
+      if (animate && !reduceMotion.matches) {
+        el.style.setProperty('--i', shown);
+        void el.offsetWidth;                    // restart the entrance for this card
+        el.classList.add('is-enter');
+      }
+      shown++;
+    }
+  });
+  tplGrid.scrollLeft = 0;                       // a phone's row starts again at its first card
+  tplFilterRow.querySelectorAll('[data-filter]').forEach(c =>
+    c.setAttribute('aria-pressed', String(c.dataset.filter === tplFilter)));
 }
 
-function renderCards(list) {
-  return list.map(t => t.soon ? `
-    <article class="tpl tpl-soon">
-      <div class="tpl-thumb"><span>Coming soon</span><span class="tpl-tag">${esc(t.event)}</span></div>
-      <div class="tpl-body">
-        <h3>${esc(t.name)}</h3>
-        <p>${esc(t.desc)}</p>
-        <a class="btn btn-ghost btn-sm" href="#contact">Notify Me</a>
-      </div>
-    </article>` : `
-    <article class="tpl">
-      <div class="tpl-thumb">
-        <img src="${esc(t.thumb)}" alt="${esc(t.name)} template preview" loading="lazy" width="800" height="600">
-        <span class="tpl-tag">${esc(t.event)}</span>
-      </div>
-      <div class="tpl-body">
-        <h3>${esc(t.name)}</h3>
-        <p>${esc(t.desc)}</p>
-        <a class="btn btn-primary btn-sm" href="${esc(templateUrl(t))}" target="_blank" rel="noopener">Preview</a>
-      </div>
-    </article>`).join('');
+function showOccasion(ev, scroll) {
+  if (!OCCASIONS.includes(ev)) return;
+  if (ev !== tplFilter) { tplFilter = ev; applyFilter(true); }
+  if (scroll) document.getElementById('designs').scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth' });
 }
 
-document.getElementById('tplFilter').addEventListener('click', e => {
+tplFilterRow.addEventListener('click', e => {
   const chip = e.target.closest('[data-filter]');
-  if (!chip) return;
-  tplFilter = chip.dataset.filter;
-  renderFilter();
-  renderTemplates();
+  if (chip) showOccasion(chip.dataset.filter, false);
+});
+document.getElementById('footerOccasions').addEventListener('click', e => {
+  const b = e.target.closest('[data-occasion]');
+  if (b) showOccasion(b.dataset.occasion, true);
 });
 
-renderFilter();
-renderTemplates();
-
-// ── Header state + mobile nav ────────────────────────────────────────────────
-const header = document.getElementById('header');
-addEventListener('scroll', () => header.classList.toggle('scrolled', scrollY > 8), { passive: true });
-
-const navToggle = document.getElementById('navToggle');
-const navLinks = document.getElementById('navLinks');
-navToggle.addEventListener('click', () => {
-  const open = navLinks.classList.toggle('open');
-  navToggle.setAttribute('aria-expanded', String(open));
+// "Request" on a card: the form below takes the design's occasion and names the design, then
+// takes the focus. Nothing is sent until the visitor sends the form.
+tplGrid.addEventListener('click', e => {
+  const b = e.target.closest('[data-request]');
+  if (!b) return;
+  const t = DESIGNS.find(d => d.key === b.dataset.request);
+  if (!t) return;
+  const form = document.getElementById('contactForm');
+  const ev = [...form.elements.eventType.options].find(o => o.value === t.event);
+  if (ev) form.elements.eventType.value = ev.value;
+  const msg = form.elements.message;
+  const line = `I would like the ${t.name} design.`;
+  if (!msg.value.includes(line)) msg.value = msg.value.trim() ? `${line}\n${msg.value.trim()}` : line;
+  document.getElementById('request').scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  setTimeout(() => form.elements.name.focus({ preventScroll: true }), reduceMotion.matches ? 0 : 700);
 });
-navLinks.addEventListener('click', e => {
-  if (e.target.tagName === 'A') { navLinks.classList.remove('open'); navToggle.setAttribute('aria-expanded', 'false'); }
-});
 
-// ── Reveal on scroll ─────────────────────────────────────────────────────────
-const io = new IntersectionObserver(entries => {
-  entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
-}, { threshold: .12 });
-document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+// `error` does not bubble, so listen in the capture phase for any picture that fails.
+tplGrid.addEventListener('error', e => {
+  const img = e.target;
+  if (img.tagName !== 'IMG' || !img.dataset.fallback) return;
+  img.src = img.dataset.fallback;
+  delete img.dataset.fallback;          // one retry only
+}, true);
+
+renderDesigns();
+applyFilter(false);
+
+// ── Phones: how the designs are shown ────────────────────────────────────────
+// Three ways, on a phone only (wider screens always show the grid of cards): Carousel, the default
+// (swipe through, the next design peeking in), Grid (one large design a row) and Compact (two a
+// row, names only). The choice is remembered on this device; private windows simply start again.
+(function designViews() {
+  const seg = document.querySelector('.viewseg');
+  if (!seg) return;
+  const VIEWS = ['grid', 'carousel', 'compact'];
+  let saved = null;
+  try { saved = localStorage.getItem('di-design-view'); } catch { /* storage unavailable */ }
+  function setView(v, animate) {
+    if (!VIEWS.includes(v)) v = 'carousel';
+    tplGrid.dataset.view = v;
+    seg.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+    if (animate) applyFilter(true);
+  }
+  seg.addEventListener('click', e => {
+    const b = e.target.closest('[data-view]');
+    if (!b || b.dataset.view === tplGrid.dataset.view) return;
+    setView(b.dataset.view, true);
+    try { localStorage.setItem('di-design-view', b.dataset.view); } catch { /* not remembered */ }
+  });
+  setView(saved, false);
+})();
+
+// ── Hero: the invitation scrolls itself ──────────────────────────────────────
+// The phone first shows the invitation's opening screen (a light picture that loads with the
+// page). Once the page has loaded, the taller picture of its first four screens takes over and
+// scrolls slowly, pausing on each. Reduced motion keeps the still opening screen.
+(function heroInvitation() {
+  const device = document.getElementById('heroDevice');
+  const strip = device && device.querySelector('.hero-device__strip');
+  if (!strip || reduceMotion.matches || document.documentElement.dataset.motion === 'off') return;
+  const start = () => {
+    strip.addEventListener('load', () => device.classList.add('is-live'), { once: true });
+    strip.src = strip.dataset.src;
+  };
+  if (document.readyState === 'complete') start(); else addEventListener('load', start, { once: true });
+})();
+
+// ── How it works: three tabs that advance on their own ──────────────────────
+// Each tab's line fills over a few seconds, then the next step opens. Pointer or keyboard focus on
+// the steps pauses it; choosing a step stops it for good. It only runs while the section is on
+// screen, and never with reduced motion.
+(function journey() {
+  const root = document.querySelector('[data-journey]');
+  if (!root) return;
+  const tabs = [...root.querySelectorAll('[role="tab"]')];
+  const panels = tabs.map(t => document.getElementById(t.getAttribute('aria-controls')));
+  let current = 0;
+
+  function select(i, focus) {
+    current = (i + tabs.length) % tabs.length;
+    tabs.forEach((t, n) => {
+      const on = n === current;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      panels[n].classList.toggle('is-on', on);
+      if (on) panels[n].removeAttribute('aria-hidden'); else panels[n].setAttribute('aria-hidden', 'true');
+    });
+    if (focus) tabs[current].focus();
+  }
+  function stopAuto() { root.classList.remove('is-auto', 'is-paused'); }
+
+  tabs.forEach((t, n) => t.addEventListener('click', () => { stopAuto(); select(n); }));
+  root.querySelector('[role="tablist"]').addEventListener('keydown', e => {
+    const k = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (k) { e.preventDefault(); stopAuto(); select(current + k, true); }
+    if (e.key === 'Home') { e.preventDefault(); stopAuto(); select(0, true); }
+    if (e.key === 'End') { e.preventDefault(); stopAuto(); select(tabs.length - 1, true); }
+  });
+
+  if (reduceMotion.matches || document.documentElement.dataset.motion === 'off' || !('IntersectionObserver' in window)) return;
+  // The progress line's animation ending is what moves to the next step.
+  root.addEventListener('animationend', e => {
+    if (e.animationName === 'journey-progress' && root.classList.contains('is-auto')) select(current + 1);
+  });
+  root.addEventListener('pointerenter', () => root.classList.add('is-paused'));
+  root.addEventListener('pointerleave', () => root.classList.remove('is-paused'));
+  root.addEventListener('focusin', () => root.classList.add('is-paused'));
+  root.addEventListener('focusout', () => root.classList.remove('is-paused'));
+  let started = false;
+  new IntersectionObserver(entries => entries.forEach(en => {
+    if (en.isIntersecting && !started) { started = true; root.classList.add('is-auto'); }
+    else if (started && root.classList.contains('is-auto')) root.classList.toggle('is-paused', !en.isIntersecting);
+  }), { threshold: 0.35 }).observe(root);
+})();
 
 // ── Contact details (managed in the admin panel) ─────────────────────────────
 // Fetched from the public settings endpoint; every field is optional and blank ones are
-// skipped entirely, so the section never shows an empty row or a dead link.
+// skipped entirely, so the footer never shows an empty row or a dead link.
+
 let CONTACT = {};
 
 const ICON = {
-  mail:   '<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 6 10-6"/></svg>',
-  phone:  '<svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2 4.2 2 2 0 0 1 4 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8.1 9.6a16 16 0 0 0 6 6l1.1-1.1a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7A2 2 0 0 1 22 16.9z"/></svg>',
-  pin:    '<svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-7-10a7 7 0 0 1 14 0c0 5.5-7 10-7 10z"/><circle cx="12" cy="11" r="2.5"/></svg>',
-  whats:  '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.2-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>',
-  insta:  '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg>',
-  fb:     '<svg viewBox="0 0 24 24"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>',
-  tiktok: '<svg viewBox="0 0 24 24"><path d="M16 3v3a5 5 0 0 0 5 5v3a8 8 0 0 1-5-1.8V16a6 6 0 1 1-6-6c.3 0 .7 0 1 .1v3.1A3 3 0 1 0 13 16V3z"/></svg>',
-  pin2:   '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7c-2 0-3.2 1.3-3.2 2.9 0 .8.4 1.6 1 1.9L9 14.5"/></svg>'
+  insta:  '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg>',
+  fb:     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>',
+  tiktok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3v3a5 5 0 0 0 5 5v3a8 8 0 0 1-5-1.8V16a6 6 0 1 1-6-6c.3 0 .7 0 1 .1v3.1A3 3 0 1 0 13 16V3z"/></svg>',
+  pin2:   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7c-2 0-3.2 1.3-3.2 2.9 0 .8.4 1.6 1 1.9L9 14.5"/></svg>'
 };
 
 // Digits only (keep a leading +) for tel:/wa.me links.
@@ -654,29 +727,48 @@ const telHref = v => (v || '').replace(/[^\d+]/g, '');
 
 function renderContact(s) {
   const rows = [];
-  if (s.companyEmail)   rows.push(`<div class="contact-item">${ICON.mail}<div><b>Email</b><a href="mailto:${esc(s.companyEmail)}">${esc(s.companyEmail)}</a></div></div>`);
-  if (s.phoneNumber)    rows.push(`<div class="contact-item">${ICON.phone}<div><b>Phone</b><a href="tel:${esc(telHref(s.phoneNumber))}">${esc(s.phoneNumber)}</a></div></div>`);
-  if (s.whatsAppNumber) rows.push(`<div class="contact-item">${ICON.whats}<div><b>WhatsApp</b><a href="https://wa.me/${esc(telHref(s.whatsAppNumber).replace(/^\+/, ''))}" target="_blank" rel="noopener">${esc(s.whatsAppNumber)}</a></div></div>`);
-  if (s.companyAddress) rows.push(`<div class="contact-item">${ICON.pin}<div><b>Studio</b><span>${esc(s.companyAddress)}</span></div></div>`);
+  if (s.companyEmail)   rows.push(`<li><a href="mailto:${esc(s.companyEmail)}">${esc(s.companyEmail)}</a></li>`);
+  // The admin's Phone and WhatsApp are often the same number: then it is listed once, as WhatsApp.
+  const sameNumber = s.phoneNumber && s.whatsAppNumber
+    && telHref(s.phoneNumber).replace(/^\+/, '') === telHref(s.whatsAppNumber).replace(/^\+/, '');
+  if (s.phoneNumber && !sameNumber) rows.push(`<li><a href="tel:${esc(telHref(s.phoneNumber))}">${esc(s.phoneNumber)}</a></li>`);
+  if (s.whatsAppNumber) rows.push(`<li><a href="https://wa.me/${esc(telHref(s.whatsAppNumber).replace(/^\+/, ''))}" target="_blank" rel="noopener">WhatsApp ${esc(s.whatsAppNumber)}</a></li>`);
+  if (s.companyAddress) rows.push(`<li>${esc(s.companyAddress)}</li>`);
   document.getElementById('contactList').innerHTML = rows.join('');
+  document.getElementById('contactList').hidden = rows.length === 0;
 
-  const socials = [
+  document.getElementById('socials').innerHTML = [
     [s.instagramUrl, 'Instagram', ICON.insta],
     [s.facebookUrl,  'Facebook',  ICON.fb],
     [s.tikTokUrl,    'TikTok',    ICON.tiktok],
     [s.pinterestUrl, 'Pinterest', ICON.pin2]
-  ].filter(([url]) => url);
-  document.getElementById('socialsWrap').hidden = socials.length === 0;
-  document.getElementById('socials').innerHTML = socials
-    .map(([url, label, svg]) => `<a href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(label)}">${svg}</a>`).join('');
+  ].map(([url, label, svg]) => [webUrl(url), label, svg])
+    .filter(([url]) => url)
+    .map(([url, label, svg]) => `<a href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(label)} (opens in a new tab)">${svg}</a>`).join('');
 
-  const map = document.getElementById('mapHolder');
-  if (s.mapEmbedUrl) {
-    map.hidden = false;
-    map.innerHTML = `<iframe src="${esc(s.mapEmbedUrl)}" width="100%" height="100%" style="border:0;" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Our location"></iframe>`;
-  } else {
-    map.hidden = true;
+  // The round WhatsApp button uses the number set in Admin → Landing Page Contact Details → WhatsApp,
+  // so changing it there changes the button. wa.me is WhatsApp's click-to-chat link: it opens the
+  // WhatsApp app on a phone, and WhatsApp Web or the desktop app on a computer. With no number set,
+  // the button stays hidden.
+  const waNumber = telHref(s.whatsAppNumber).replace(/^\+/, '');
+  const wa = document.getElementById('waFloat');
+  if (waNumber) wa.href = `https://wa.me/${waNumber}`;
+  wa.hidden = !waNumber;
+
+  // A map set in the admin panel takes the place of the picture beside the form.
+  if (/^https?:\/\//i.test(String(s.mapEmbedUrl || '').trim())) {
+    document.getElementById('mapHolder').innerHTML =
+      `<iframe src="${esc(s.mapEmbedUrl.trim())}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Our location"></iframe>`;
   }
+}
+
+/** A social link as an http(s) address, or '' when it cannot safely be one. */
+function webUrl(u) {
+  const s = String(u || '').trim();
+  if (/^https?:\/\//i.test(s)) return s;
+  // A pasted "instagram.com/name" has no scheme; anything else with a colon (javascript:, data:…)
+  // is refused.
+  return s && !s.includes(':') ? 'https://' + s : '';
 }
 
 (async function loadContact() {
@@ -684,27 +776,50 @@ function renderContact(s) {
     const base = (window.API_BASE || '').replace(/\/$/, '');
     const res = await fetch(`${base}/api/public/landing-settings`, { headers: { Accept: 'application/json' } });
     if (res.ok) CONTACT = await res.json() || {};
-  } catch { /* keep the section empty rather than showing stale placeholders */ }
+  } catch { /* keep the footer column hidden rather than showing stale placeholders */ }
   renderContact(CONTACT);
 })();
 
-// ── Contact form ─────────────────────────────────────────────────────────────
+// ── Request form ─────────────────────────────────────────────────────────────
 // Posts the enquiry to our own API, which stores it and emails the address configured in
 // Admin → Landing Page Contact Details. No mail client is ever opened.
-document.getElementById('contactForm').addEventListener('submit', async e => {
+const contactForm = document.getElementById('contactForm');
+const formStatus = document.getElementById('cfNote');
+
+// The status line is a live region, so each message is also read out by screen readers.
+// `state` only changes how it looks: 'error', 'success' or nothing for neutral.
+function say(text, state) {
+  formStatus.textContent = text;
+  if (state) formStatus.dataset.state = state; else delete formStatus.dataset.state;
+}
+// Each reason sits under its own field; the fields at fault are marked and the first takes
+// the focus, so the fix is one keystroke away.
+function reject(errorId, ...fields) {
+  const err = document.getElementById(errorId);
+  err.hidden = false;
+  fields.forEach(el => el.setAttribute('aria-invalid', 'true'));
+  say('Please fix 1 field above.', 'error');
+  fields[0].focus();
+}
+function clearErrors() {
+  contactForm.querySelectorAll('.field__error').forEach(el => { el.hidden = true; });
+  contactForm.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
+}
+
+contactForm.addEventListener('submit', async e => {
   e.preventDefault();
-  const f = e.target;
-  const note = document.getElementById('cfNote');
+  const f = contactForm.elements;
   const btn = document.getElementById('cfSubmit');
   const name = f.name.value.trim(), email = f.email.value.trim(), phone = f.phone.value.trim();
+  clearErrors();
 
   // Client-side checks are a courtesy; the API validates independently.
-  if (!name)            { note.textContent = 'Please tell us your name.'; return; }
-  if (!email && !phone) { note.textContent = 'Please leave an email address or a phone number so we can reply.'; return; }
+  if (!name)            { reject('cf-name-err', f.name); return; }
+  if (!email && !phone) { reject('cf-contact-err', f.email, f.phone); return; }
 
   const original = btn.textContent;
   btn.disabled = true; btn.textContent = 'Sending…';
-  note.textContent = 'Sending your request…';
+  say('Sending your request…');
   try {
     const base = (window.API_BASE || '').replace(/\/$/, '');
     const res = await fetch(`${base}/api/public/demo-request`, {
@@ -717,49 +832,51 @@ document.getElementById('contactForm').addEventListener('submit', async e => {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      note.textContent = data.error || 'Something went wrong. Please try again.';
+      say(data.error || 'Something went wrong. Please try again.', 'error');
       return;
     }
-    f.reset();
-    note.textContent = 'Thank you — your request has been sent. We reply within one business day.';
+    contactForm.reset();
+    say('Your demo request is in. We reply within one business day.', 'success');
   } catch {
-    note.textContent = 'Network error. Please check your connection and try again.';
+    say('We could not send your request. Check your connection and try again.', 'error');
   } finally {
     btn.disabled = false; btn.textContent = original;
   }
 });
 
-function legalNote(e) {
-  e.preventDefault();
-  alert('Privacy Policy and Terms of Service are being finalised and will be published here.');
-  return false;
-}
+// A field stops being flagged as soon as the visitor edits it. Email and phone clear
+// together, because either one satisfies the "how do we reach you" rule.
+contactForm.addEventListener('input', e => {
+  const pair = ['email', 'phone'];
+  const names = pair.includes(e.target.name) ? pair : [e.target.name];
+  names.forEach(n => contactForm.elements[n]?.removeAttribute('aria-invalid'));
+  const errId = e.target.getAttribute('aria-describedby');
+  if (errId) document.getElementById(errId).hidden = true;
+});
 
 document.getElementById('year').textContent = new Date().getFullYear();
+</script>
 
-// ── HERO PHONE COUNTDOWN (showcase only) ─────────────────
-// Counts down to the fixed sample date in data-demo-countdown, entirely in the browser. It only
-// demonstrates the feature: it is deliberately not linked to the admin, the API or any invitation.
-(function () {
-  const box = document.querySelector('[data-demo-countdown]');
-  if (!box) return;
-  const target = new Date(box.dataset.demoCountdown).getTime();
-  if (isNaN(target)) return;
-  const pad = n => String(n).padStart(2, '0');
-  const tick = () => {
-    const diff = Math.max(0, target - Date.now());
-    const v = {
-      d: String(Math.floor(diff / 86400000)),
-      h: pad(Math.floor(diff / 3600000) % 24),
-      m: pad(Math.floor(diff / 60000) % 60)
-    };
-    box.querySelectorAll('[data-u]').forEach(el => {
-      if (el.textContent !== v[el.dataset.u]) el.textContent = v[el.dataset.u];
-    });
-  };
-  tick();
-  setInterval(tick, 15000);   // minutes are the smallest unit shown
+<script>
+// A quiet entrance: each [data-rise] block fades up once as it reaches the screen. Without this
+// script, with reduced motion or with motion switched off, everything simply stands.
+(() => {
+  const root = document.documentElement;
+  if (!('IntersectionObserver' in window) || root.dataset.motion === 'off'
+      || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  root.classList.add('rise-js');
+  const io = new IntersectionObserver(entries => entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add('is-in');
+    io.unobserve(e.target);
+  }), { rootMargin: '0px 0px -8% 0px' });
+  document.querySelectorAll('[data-rise]').forEach(el => io.observe(el));
 })();
 </script>
+
+<!-- The kit's scripts: nav and phone menu, hovers, presses and focus. -->
+<script type="module" src="/assets/kit/system.js"></script>
+<script type="module" src="/assets/kit/motion/motion.js"></script>
+<script type="module" src="/assets/kit/layout/layout.js"></script>
 </body>
 </html>

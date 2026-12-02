@@ -15,7 +15,9 @@ on boot. Production publishes no database port; locally it is exposed so you can
 The browser only ever talks to `localhost:8080`. `frontend/shared/config.js` resolves the API
 to the **same origin**, and nginx forwards `/api/*` to the API container over the internal
 compose network. Port `5035` is published purely so you can curl the API directly while
-debugging — nothing depends on it.
+debugging — nothing depends on it. It (and Postgres on `5433`) is bound to `127.0.0.1`, so
+only this machine can reach it: the API trusts `X-Forwarded-For` from its peer, which is only
+safe while nothing but the local nginx can talk to it.
 
 It is deliberately **5035, not 5034**: Visual Studio's launch profiles bind 5034, so leaving
 that port free lets the container stack and an F5 debugging session run at the same time.

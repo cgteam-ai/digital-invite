@@ -17,7 +17,7 @@ namespace InvitationPlatform.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.0")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -41,6 +41,15 @@ namespace InvitationPlatform.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)")
                         .HasColumnName("email");
+
+                    b.Property<DateTime?>("EmailChangeExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("email_change_expires_at");
+
+                    b.Property<string>("EmailChangeTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("email_change_token_hash");
 
                     b.Property<string>("FullName")
                         .IsRequired()
@@ -69,6 +78,11 @@ namespace InvitationPlatform.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("password_hash");
 
+                    b.Property<string>("PendingEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("pending_email");
+
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -79,6 +93,10 @@ namespace InvitationPlatform.Infrastructure.Migrations
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("EmailChangeTokenHash")
+                        .IsUnique()
+                        .HasFilter("email_change_token_hash IS NOT NULL");
 
                     b.ToTable("admin_accounts", (string)null);
                 });
@@ -164,6 +182,15 @@ namespace InvitationPlatform.Infrastructure.Migrations
                         .HasColumnType("character varying(256)")
                         .HasColumnName("email");
 
+                    b.Property<DateTime?>("EmailChangeExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("email_change_expires_at");
+
+                    b.Property<string>("EmailChangeTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("email_change_token_hash");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -195,6 +222,11 @@ namespace InvitationPlatform.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("password_hash");
 
+                    b.Property<string>("PendingEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("pending_email");
+
                     b.Property<string>("Phone")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -212,6 +244,10 @@ namespace InvitationPlatform.Infrastructure.Migrations
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("EmailChangeTokenHash")
+                        .IsUnique()
+                        .HasFilter("email_change_token_hash IS NOT NULL");
 
                     b.HasIndex("InvitationId")
                         .IsUnique();
@@ -410,7 +446,9 @@ namespace InvitationPlatform.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Slug");
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasFilter("slug <> ''");
 
                     b.HasIndex("Token")
                         .IsUnique();
@@ -420,6 +458,53 @@ namespace InvitationPlatform.Infrastructure.Migrations
                     b.ToTable("guests", (string)null);
                 });
 
+            modelBuilder.Entity("InvitationPlatform.Domain.Entities.GuestSeat", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("GuestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guest_id");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("label");
+
+                    b.Property<int>("SeatIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("seat_index");
+
+                    b.Property<int?>("TableNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("table_number");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TableNumber");
+
+                    b.HasIndex("GuestId", "SeatIndex")
+                        .IsUnique();
+
+                    b.ToTable("guest_seats", (string)null);
+                });
+
             modelBuilder.Entity("InvitationPlatform.Domain.Entities.Invitation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -427,6 +512,13 @@ namespace InvitationPlatform.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id")
                         .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<int>("ContentVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("content_version");
 
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -467,6 +559,37 @@ namespace InvitationPlatform.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("published_at");
 
+                    b.Property<bool>("SeatingEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("seating_enabled");
+
+                    b.Property<bool>("SeatingMapEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("seating_map_enabled");
+
+                    b.Property<string>("SeatingMapMarkers")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("seating_map_markers")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<Guid?>("SeatingMapMediaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("seating_map_media_id");
+
+                    b.Property<string>("SeatingToken")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasDefaultValue("")
+                        .HasColumnName("seating_token");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -479,6 +602,12 @@ namespace InvitationPlatform.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasDefaultValue("Draft")
                         .HasColumnName("status");
+
+                    b.Property<int>("TableCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("table_count");
 
                     b.Property<Guid?>("TemplateId")
                         .HasColumnType("uuid")
@@ -504,6 +633,12 @@ namespace InvitationPlatform.Infrastructure.Migrations
 
                     b.HasIndex("PublicToken")
                         .IsUnique();
+
+                    b.HasIndex("SeatingMapMediaId");
+
+                    b.HasIndex("SeatingToken")
+                        .IsUnique()
+                        .HasFilter("seating_token <> ''");
 
                     b.HasIndex("Slug")
                         .IsUnique();
@@ -1056,6 +1191,17 @@ namespace InvitationPlatform.Infrastructure.Migrations
                     b.Navigation("Invitation");
                 });
 
+            modelBuilder.Entity("InvitationPlatform.Domain.Entities.GuestSeat", b =>
+                {
+                    b.HasOne("InvitationPlatform.Domain.Entities.Guest", "Guest")
+                        .WithMany("Seats")
+                        .HasForeignKey("GuestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Guest");
+                });
+
             modelBuilder.Entity("InvitationPlatform.Domain.Entities.Invitation", b =>
                 {
                     b.HasOne("InvitationPlatform.Domain.Entities.AdminAccount", "CreatedByAdmin")
@@ -1063,6 +1209,11 @@ namespace InvitationPlatform.Infrastructure.Migrations
                         .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("InvitationPlatform.Domain.Entities.UserMedia", null)
+                        .WithMany()
+                        .HasForeignKey("SeatingMapMediaId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("InvitationPlatform.Domain.Entities.Template", "Template")
                         .WithMany("Invitations")
@@ -1170,6 +1321,11 @@ namespace InvitationPlatform.Infrastructure.Migrations
             modelBuilder.Entity("InvitationPlatform.Domain.Entities.ClientAccount", b =>
                 {
                     b.Navigation("NotificationSetting");
+                });
+
+            modelBuilder.Entity("InvitationPlatform.Domain.Entities.Guest", b =>
+                {
+                    b.Navigation("Seats");
                 });
 
             modelBuilder.Entity("InvitationPlatform.Domain.Entities.Invitation", b =>

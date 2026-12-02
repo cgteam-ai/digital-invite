@@ -32,7 +32,7 @@ public class ClientController(AppDbContext db) : ControllerBase
         return Ok(new InvitationFull(
             inv.Id, inv.Slug, inv.Title, inv.Status.ToString(),
             inv.EventType, inv.EventDate, inv.MaxAttendees, inv.TemplateId,
-            inv.UpdatedAt, InvitationDataMapper.ToData(inv)));
+            inv.UpdatedAt, InvitationDataMapper.ToData(inv), ContentVersion: inv.ContentVersion));
     }
 
     [HttpPut("invitation")]
@@ -44,9 +44,28 @@ public class ClientController(AppDbContext db) : ControllerBase
             .FirstOrDefaultAsync(i => i.Id == CurrentInvitationId);
         if (inv is null) return NotFound();
 
+        if (req.Data is null) return BadRequest(new { error = "Invitation content is required" });
+        if (ContentVersioning.CheckStale(this, inv, req.ExpectedVersion) is { } stale) return stale;
+        var title = (req.Title ?? "").Trim();
+        if (title.Length is 0 or > 512) return BadRequest(new { error = "Title must be 1 to 512 characters" });
+
         // Preserve admin-managed fields: images, section enabled/disabled, custom sections
         var current = InvitationDataMapper.ToData(inv);
         var d = req.Data;
+
+        // A section the request leaves out is unchanged, never deleted: the couple's editor has
+        // no "remove section" action, so null can only mean an older or partial client — and
+        // treating it as a delete threw away the admin's images and layout for that section.
+        d.Cover     ??= current.Cover;
+        d.Countdown ??= current.Countdown;
+        d.Locations ??= current.Locations;
+        d.Gifts     ??= current.Gifts;
+        d.Rsvp      ??= current.Rsvp;
+        d.Gallery   ??= current.Gallery;
+        d.Timeline  ??= current.Timeline;
+        d.Families  ??= current.Families;
+        d.Memories  ??= current.Memories;
+        d.Music     ??= current.Music;
 
         if (d.Cover != null)
         {
@@ -72,15 +91,18 @@ public class ClientController(AppDbContext db) : ControllerBase
         {
             d.Rsvp.Image   = current.Rsvp?.Image;
             d.Rsvp.Enabled = current.Rsvp?.Enabled ?? true;
+            // The per-RSVP attendee cap is the Super Admin's decision (it bounds every guest's
+            // allowance and is enforced on every RSVP). ApplyData writes it to the invitation,
+            // so the couple's copy must never be the one that lands.
+            d.Rsvp.MaxPeople = inv.MaxAttendees;
         }
 
         d.CustomSections = current.CustomSections;
 
-        inv.Title = req.Title;
+        inv.Title = title;
         inv.UpdatedAt = DateTime.UtcNow;
         InvitationDataMapper.ApplyData(inv, d);
-        await db.SaveChangesAsync();
-        return Ok();
+        return await ContentVersioning.SaveAsync(this, db, inv);
     }
 
     // ── DASHBOARD ────────────────────────────────────────────
@@ -90,19 +112,22 @@ public class ClientController(AppDbContext db) : ControllerBase
     {
         var inv = await db.Invitations
             .Where(i => i.Id == CurrentInvitationId)
-            .Select(i => new { i.Id, i.Slug, i.Title, i.EventDate, i.MaxAttendees })
+            .Select(i => new { i.Id, i.Slug, i.Title, i.EventDate, i.MaxAttendees, i.SeatingEnabled })
             .FirstOrDefaultAsync();
         if (inv is null) return NotFound();
 
         var rsvps = await db.Rsvps.Where(r => r.InvitationId == CurrentInvitationId).ToListAsync();
         var attending = rsvps.Count(r => r.Response == RsvpResponse.Yes);
         var declined  = rsvps.Count(r => r.Response == RsvpResponse.No);
-        var seats     = rsvps.Where(r => r.Response == RsvpResponse.Yes).Sum(r => r.PartySize);
+        // Summed as long: rows written before party sizes were bounded could overflow an int,
+        // which threw and took the whole dashboard down.
+        var seats     = (int)Math.Min(int.MaxValue,
+                            rsvps.Where(r => r.Response == RsvpResponse.Yes).Sum(r => (long)Math.Max(0, r.PartySize)));
         var rate      = rsvps.Count == 0 ? 0 : Math.Round(attending * 100.0 / rsvps.Count, 1);
 
         return Ok(new DashboardSummary(
             inv.Id, inv.Slug, inv.Title, inv.EventDate, inv.MaxAttendees,
-            rsvps.Count, attending, declined, seats, rate));
+            rsvps.Count, attending, declined, seats, rate, inv.SeatingEnabled));
     }
 
     [HttpGet("dashboard/attendees")]
@@ -128,6 +153,25 @@ public class ClientController(AppDbContext db) : ControllerBase
     // ── GUEST LIST MANAGEMENT ────────────────────────────────
 
     private const int MaxAttendeesLimit = 100;
+
+    /// <summary>
+    /// The largest party the couple may grant one guest. This is the INVITATION's own
+    /// "max attendees per RSVP", which a Super Admin sets — without it the guest list happily
+    /// accepted 14 on an invitation capped at 10, and PublicController then rejected the RSVP
+    /// at the door, so the guest saw the failure rather than the couple.
+    ///
+    /// A non-positive invitation cap means "no limit" (the same reading PublicController uses),
+    /// in which case only the absolute ceiling applies.
+    /// </summary>
+    private async Task<int> GuestAttendeeCapAsync(CancellationToken ct = default)
+    {
+        var invMax = await db.Invitations
+            .Where(i => i.Id == CurrentInvitationId)
+            .Select(i => i.MaxAttendees)
+            .FirstOrDefaultAsync(ct);
+
+        return invMax > 0 ? Math.Min(invMax, MaxAttendeesLimit) : MaxAttendeesLimit;
+    }
 
     private static string NewGuestToken() =>
         Convert.ToBase64String(RandomNumberGenerator.GetBytes(12))
@@ -155,6 +199,23 @@ public class ClientController(AppDbContext db) : ControllerBase
         return candidate;
     }
 
+    /// <summary>
+    /// Saves, reporting a guest-slug collision instead of throwing. Slugs are chosen in code but
+    /// guaranteed unique by the database; two couples saving the same name at the same instant
+    /// can both pick a free slug, and the second save loses the race.
+    /// </summary>
+    private async Task<bool> TrySaveWithSlugsAsync()
+    {
+        try { await db.SaveChangesAsync(); return true; }
+        catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("IX_guests_slug") == true)
+        {
+            return false;
+        }
+    }
+
+    private ConflictObjectResult SlugConflict() =>
+        Conflict(new { error = "Someone saved the same guest name at the same moment. Please try again." });
+
     [HttpGet("guests")]
     public async Task<IActionResult> ListGuests()
     {
@@ -171,8 +232,9 @@ public class ClientController(AppDbContext db) : ControllerBase
         var name = (req.Name ?? "").Trim();
         if (name.Length == 0) return BadRequest(new { error = "Name is required" });
         if (name.Length > 256) return BadRequest(new { error = "Name is longer than 256 characters" });
-        if (req.MaxAttendees < 1 || req.MaxAttendees > MaxAttendeesLimit)
-            return BadRequest(new { error = $"Max attendees must be between 1 and {MaxAttendeesLimit}" });
+        var cap = await GuestAttendeeCapAsync();
+        if (req.MaxAttendees < 1 || req.MaxAttendees > cap)
+            return BadRequest(new { error = $"Max attendees must be between 1 and {cap}" });
 
         var exists = await db.Guests.AnyAsync(g =>
             g.InvitationId == CurrentInvitationId && g.Name.ToLower() == name.ToLower());
@@ -187,7 +249,7 @@ public class ClientController(AppDbContext db) : ControllerBase
             Slug = await UniqueSlugAsync(name)
         };
         db.Guests.Add(guest);
-        await db.SaveChangesAsync();
+        if (!await TrySaveWithSlugsAsync()) return SlugConflict();
         return Ok(ToGuestDto(guest));
     }
 
@@ -203,6 +265,9 @@ public class ClientController(AppDbContext db) : ControllerBase
             return BadRequest(new { error = "No rows to import" });
         if (req.Rows.Count > 10000)
             return BadRequest(new { error = "Import is limited to 10,000 rows per file" });
+
+        // Resolved once for the whole file rather than per row — it cannot change mid-import.
+        var importCap = await GuestAttendeeCapAsync();
 
         var existing = await db.Guests
             .Where(g => g.InvitationId == CurrentInvitationId)
@@ -240,9 +305,9 @@ public class ClientController(AppDbContext db) : ControllerBase
                 failed.Add(new ImportRowError(row.Row, "Maximum allowed attendees is missing or not a number"));
                 continue;
             }
-            if (row.MaxAttendees < 1 || row.MaxAttendees > MaxAttendeesLimit)
+            if (row.MaxAttendees < 1 || row.MaxAttendees > importCap)
             {
-                failed.Add(new ImportRowError(row.Row, $"Maximum allowed attendees must be between 1 and {MaxAttendeesLimit}"));
+                failed.Add(new ImportRowError(row.Row, $"Maximum allowed attendees must be between 1 and {importCap}"));
                 continue;
             }
 
@@ -277,7 +342,7 @@ public class ClientController(AppDbContext db) : ControllerBase
             }
         }
 
-        await db.SaveChangesAsync();
+        if (!await TrySaveWithSlugsAsync()) return SlugConflict();
         return Ok(new ImportGuestsResult(created, updated, failed));
     }
 
@@ -291,8 +356,9 @@ public class ClientController(AppDbContext db) : ControllerBase
         var name = (req.Name ?? "").Trim();
         if (name.Length == 0) return BadRequest(new { error = "Name is required" });
         if (name.Length > 256) return BadRequest(new { error = "Name is longer than 256 characters" });
-        if (req.MaxAttendees < 1 || req.MaxAttendees > MaxAttendeesLimit)
-            return BadRequest(new { error = $"Max attendees must be between 1 and {MaxAttendeesLimit}" });
+        var cap = await GuestAttendeeCapAsync();
+        if (req.MaxAttendees < 1 || req.MaxAttendees > cap)
+            return BadRequest(new { error = $"Max attendees must be between 1 and {cap}" });
 
         var duplicate = await db.Guests.AnyAsync(g =>
             g.InvitationId == CurrentInvitationId && g.Id != id && g.Name.ToLower() == name.ToLower());
@@ -310,7 +376,7 @@ public class ClientController(AppDbContext db) : ControllerBase
         if (slugMissing || slugStale)
             guest.Slug = await UniqueSlugAsync(name, guest.Id);
         guest.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync();
+        if (!await TrySaveWithSlugsAsync()) return SlugConflict();
         return Ok(ToGuestDto(guest));
     }
 
@@ -336,7 +402,7 @@ public class ClientController(AppDbContext db) : ControllerBase
         guest.Slug = await UniqueSlugAsync($"{guest.Name} {SlugHelper.RandomSuffix()}", guest.Id);
         guest.Token = NewGuestToken();
         guest.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync();
+        if (!await TrySaveWithSlugsAsync()) return SlugConflict();
         return Ok(ToGuestDto(guest));
     }
 }

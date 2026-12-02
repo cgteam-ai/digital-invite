@@ -1,7 +1,9 @@
 using Scalar.AspNetCore;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.RateLimiting;
 using InvitationPlatform.Api.Auth;
+using InvitationPlatform.Api.Services;
 using InvitationPlatform.Api.Services.Email;
 using InvitationPlatform.Api.Services.Media;
 using InvitationPlatform.Api.Services.Seeding;
@@ -9,6 +11,8 @@ using InvitationPlatform.Api.Services.Storage;
 using InvitationPlatform.Domain.Entities;
 using InvitationPlatform.Infrastructure.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Rewrite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -122,6 +126,30 @@ builder.Services
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
             ClockSkew = TimeSpan.FromSeconds(30)
         };
+        // A valid signature only proves we issued the token. Re-check the account so that
+        // deactivation and password changes/resets end existing sessions immediately.
+        opt.Events = new JwtBearerEvents
+        {
+            // Browsers sign in with an HttpOnly cookie (see AuthCookies); API clients keep using
+            // the Authorization header, which wins when both are present.
+            OnMessageReceived = ctx =>
+            {
+                if (!string.IsNullOrEmpty(ctx.Request.Headers.Authorization)) return Task.CompletedTask;
+                var name = AuthCookies.ForPath(ctx.Request.Path);
+                if (name is not null && ctx.Request.Cookies.TryGetValue(name, out var token) && !string.IsNullOrEmpty(token))
+                {
+                    ctx.Token = token;
+                    ctx.HttpContext.Items[AuthCookies.ViaCookieItem] = true;
+                }
+                return Task.CompletedTask;
+            },
+            OnTokenValidated = async ctx =>
+            {
+                var db = ctx.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                var reason = await SessionValidator.ValidateAsync(ctx.Principal!, db, ctx.HttpContext.RequestAborted);
+                if (reason is not null) ctx.Fail(reason);
+            }
+        };
     });
 builder.Services.AddAuthorization();
 
@@ -148,6 +176,79 @@ builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 // ── Seeding (Super Admin credentials from config via the Options pattern) ─────
 builder.Services.Configure<SuperAdminSettings>(builder.Configuration.GetSection("SuperAdmin"));
 builder.Services.AddScoped<DatabaseSeeder>();
+
+// ── Client IP behind the proxies ─────────────────────────────────────
+// Required by the seating rate limiter below, which partitions per caller. In production the
+// chain is  client → Caddy → nginx → api, so the API's immediate peer is always the web
+// container: without this every request shares one partition and the first scraper locks every
+// guest at the venue out of the lookup. Caddy replaces X-Forwarded-For with the connecting
+// address and discards whatever the client sent (its default, since no peer is in
+// trusted_proxies), then nginx appends its own peer — so the header arrives as "<client>, <caddy>"
+// and ForwardLimit = 2 walks back exactly those two hops. Both entries were written by our own
+// proxies, which is what makes the result trustworthy. The api container publishes no port and is
+// reachable only on the private compose network, so the proxy lists stay empty rather than
+// pinning Docker's dynamically-assigned subnet.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.ForwardLimit = 2;
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+});
+
+// ── Rate limiting ────────────────────────────────────────────────────
+// Per-endpoint policies only (see RateLimitPolicies for each budget and why). A global limiter
+// is the wrong shape: one invitation page pulls dozens of images from /api/public/media, so a
+// budget large enough for that would be useless against someone guessing passwords.
+builder.Services.AddSingleton<GuestLinkGuard>();
+
+// ── Team activity log + retention of personal data (privacy policy, section 6) ──
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AuditLogger>();
+builder.Services.Configure<RetentionOptions>(builder.Configuration.GetSection("Retention"));
+builder.Services.AddHostedService<RetentionService>();
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    static void PerIp(RateLimiterOptions o, string policy, int permits, TimeSpan window) =>
+        o.AddPolicy(policy, http => RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = window, QueueLimit = 0 }));
+
+    // Find-my-table at the venue. Many guests arrive at once through ONE address (the venue
+    // Wi-Fi, or a carrier's shared mobile address) and each makes ~4 requests, so a flat 30 a
+    // minute turned guests away. A token bucket per address: a burst of 120 for the arrival rush,
+    // refilled at 120 a minute — about 30 guests a minute through a single address, sustained.
+    // Scraping is still slowed to the same rate, and the couple can revoke a leaked link.
+    o.AddPolicy(RateLimitPolicies.SeatingLookup, http => RateLimitPartition.GetTokenBucketLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new TokenBucketRateLimiterOptions
+        {
+            TokenLimit = 120,
+            TokensPerPeriod = 30,
+            ReplenishmentPeriod = TimeSpan.FromSeconds(15),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+    PerIp(o, RateLimitPolicies.Auth, 10, TimeSpan.FromMinutes(5));
+    PerIp(o, RateLimitPolicies.PublicWrite, 20, TimeSpan.FromMinutes(1));
+    PerIp(o, RateLimitPolicies.DemoRequest, 5, TimeSpan.FromMinutes(10));
+
+    o.OnRejected = async (ctx, ct) =>
+    {
+        var retryAfter = ctx.Lease.TryGetMetadata(MetadataName.RetryAfter, out var ra)
+            ? (int)Math.Ceiling(ra.TotalSeconds) : 60;
+        ctx.HttpContext.Response.Headers.RetryAfter = retryAfter.ToString();
+        ctx.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>()
+            .CreateLogger("RateLimiter")
+            .LogWarning("Rate limit hit on {Path} by {Ip}",
+                ctx.HttpContext.Request.Path,
+                ctx.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+        await ctx.HttpContext.Response.WriteAsJsonAsync(
+            new { error = "Too many attempts. Please wait a few minutes and try again." }, ct);
+    };
+});
 
 // ── CORS ─────────────────────────────────────────────────────────────
 // In every supported setup the pages and the API share an origin — nginx proxies /api/* in
@@ -180,6 +281,10 @@ using (var scope = app.Services.CreateScope())
     await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>().SeedAsync();
 }
 
+// Must be the FIRST middleware: everything downstream that reads the caller's address — the
+// seating rate limiter's partition key above all — sees whatever this leaves behind.
+app.UseForwardedHeaders();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -196,6 +301,9 @@ if (app.Environment.IsDevelopment())
         app.UseRewriter(new RewriteOptions()
             // Personal guest links: /invite/<name-slug> → the dispatcher, which reads the slug.
             .AddRewrite(@"^invite/[A-Za-z0-9._~-]+$", "invitation.html", skipRemainingRules: true)
+            // Find-my-table links: /seating/<token> → the lookup page, which reads the token from
+            // the path. Base64url, so the character class allows - and _ as well.
+            .AddRewrite(@"^seating/[A-Za-z0-9._~-]+$", "seating.html", skipRemainingRules: true)
             // Template folder without a file: /templates/wedding/elegant-noir → its index.html.
             .AddRewrite(@"^(templates/[A-Za-z0-9-]+/[A-Za-z0-9-]+)/?$", "$1/index.html", skipRemainingRules: true)
             // Any extensionless single-segment page path → its .html file
@@ -235,7 +343,39 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("Frontend");
+// After routing (implicit in minimal hosting), so the per-endpoint [EnableRateLimiting] policy
+// on PublicSeatingController is visible to it.
+app.UseRateLimiter();
 app.UseAuthentication();
+// Cross-site request forgery: a write authenticated by the cookie must carry the X-CSRF header,
+// which only this origin's own pages can send (see AuthCookies).
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Items.ContainsKey(AuthCookies.ViaCookieItem)
+        && !HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method)
+        && !HttpMethods.IsOptions(ctx.Request.Method)
+        && ctx.Request.Headers[AuthCookies.CsrfHeader] != "1")
+    {
+        ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await ctx.Response.WriteAsJsonAsync(new { error = "Missing request header. Please reload the page." });
+        return;
+    }
+    await next();
+});
+// A client whose password was set by an admin must replace it before doing anything else. The
+// dashboard already enforces this; this makes the API enforce it too, so a token issued with a
+// pending change cannot be used directly against the client endpoints.
+app.Use(async (ctx, next) =>
+{
+    if (ctx.User.HasClaim(JwtTokenService.MustChangePasswordClaim, "true")
+        && ctx.Request.Path.StartsWithSegments("/api/client"))
+    {
+        ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await ctx.Response.WriteAsJsonAsync(new { error = "Please change your password first." });
+        return;
+    }
+    await next();
+});
 app.UseAuthorization();
 app.MapControllers();
 

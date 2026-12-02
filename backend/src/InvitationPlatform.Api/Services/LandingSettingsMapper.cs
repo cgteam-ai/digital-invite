@@ -15,8 +15,8 @@ public static class LandingSettingsMapper
 
     public static LandingSettingsDto ToDto(LandingSettings? s) => new(
         Clean(s?.CompanyEmail), Clean(s?.PhoneNumber), Clean(s?.WhatsAppNumber), Clean(s?.CompanyAddress),
-        Clean(s?.InstagramUrl), Clean(s?.FacebookUrl), Clean(s?.TikTokUrl), Clean(s?.PinterestUrl),
-        Clean(s?.MapEmbedUrl));
+        UrlSafety.SafeOrNull(Clean(s?.InstagramUrl)), UrlSafety.SafeOrNull(Clean(s?.FacebookUrl)), UrlSafety.SafeOrNull(Clean(s?.TikTokUrl)), UrlSafety.SafeOrNull(Clean(s?.PinterestUrl)),
+        UrlSafety.SafeOrNull(Clean(s?.MapEmbedUrl)));
 
     public static void Apply(LandingSettings target, LandingSettingsDto dto)
     {
@@ -24,11 +24,11 @@ public static class LandingSettingsMapper
         target.PhoneNumber    = Clean(dto.PhoneNumber);
         target.WhatsAppNumber = Clean(dto.WhatsAppNumber);
         target.CompanyAddress = Clean(dto.CompanyAddress);
-        target.InstagramUrl   = Clean(dto.InstagramUrl);
-        target.FacebookUrl    = Clean(dto.FacebookUrl);
-        target.TikTokUrl      = Clean(dto.TikTokUrl);
-        target.PinterestUrl   = Clean(dto.PinterestUrl);
-        target.MapEmbedUrl    = Clean(dto.MapEmbedUrl);
+        target.InstagramUrl   = UrlSafety.SafeOrNull(Clean(dto.InstagramUrl));
+        target.FacebookUrl    = UrlSafety.SafeOrNull(Clean(dto.FacebookUrl));
+        target.TikTokUrl      = UrlSafety.SafeOrNull(Clean(dto.TikTokUrl));
+        target.PinterestUrl   = UrlSafety.SafeOrNull(Clean(dto.PinterestUrl));
+        target.MapEmbedUrl    = UrlSafety.SafeOrNull(Clean(dto.MapEmbedUrl));
         target.UpdatedAt      = DateTime.UtcNow;
     }
 }

@@ -47,7 +47,7 @@ services:
       # 5035, NOT 5034: Visual Studio's launch profiles bind 5034, so publishing the container
       # there means F5 fails with "address already in use" whenever the stack is running.
       # Leaving 5034 to Visual Studio lets the container stack and a debugger run side by side.
-      - "5035:8080"
+      - "127.0.0.1:5035:8080"
     volumes:
       # Uploaded media must outlive the container — without this, every rebuild
       # wipes user uploads.
@@ -93,7 +93,7 @@ services:
       # 5433 on the host, NOT 5432: a PostgreSQL installed natively on Windows takes 5432,
       # and two services cannot share it. Leaving 5432 to the native install lets both run.
       # Inside the compose network this container is still reached as db:5432.
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       # /var/lib/postgresql, NOT /var/lib/postgresql/data — the postgres:18+ images moved the
       # data directory into a version-specific subdirectory so that pg_upgrade can work across

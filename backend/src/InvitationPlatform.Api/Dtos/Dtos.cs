@@ -2,9 +2,11 @@ namespace InvitationPlatform.Api.Dtos;
 
 // ── AUTH ────────────────────────────────────────────────────
 public record LoginRequest(string Email, string Password);
-public record LoginResponse(string Token, string Role, string FullName, bool MustChangePassword);
+// Token is null for browsers, which get an HttpOnly cookie instead (see AuthCookies).
+public record LoginResponse(string? Token, string Role, string FullName, bool MustChangePassword);
 public record ChangePasswordRequest(string? CurrentPassword, string NewPassword);
 public record ChangeEmailRequest(string CurrentPassword, string NewEmail);
+public record ConfirmEmailRequest(string Token);
 public record UpdateClientCredentialsRequest(string? NewEmail, string? NewPassword, string? NewPhone = null);
 
 // ── INVITATION DATA SHAPE (matches the existing JS data model) ──
@@ -228,7 +230,9 @@ public record InvitationFull(
     Guid Id, string Slug, string Title, string Status,
     string? EventType, DateTime? EventDate, int MaxAttendees,
     Guid? TemplateId, DateTime UpdatedAt, InvitationData Data,
-    string? PublicToken = null);
+    string? PublicToken = null,
+    bool SeatingEnabled = false,
+    int ContentVersion = 0);
 
 public record CreateInvitationRequest(
     string Title, string Slug, Guid? TemplateId,
@@ -236,7 +240,13 @@ public record CreateInvitationRequest(
 
 public record UpdateInvitationRequest(
     string Title, string Slug, string? EventType,
-    DateTime? EventDate, int MaxAttendees, InvitationData Data);
+    DateTime? EventDate, int MaxAttendees, InvitationData Data,
+    // Nullable and defaulted so "absent" means "leave as it is", following
+    // UpdateClientCredentialsRequest. A plain bool would default to false and silently switch
+    // seating OFF on every save from a client that does not send the field.
+    bool? SeatingEnabled = null,
+    // The ContentVersion the editor loaded. Null (an older client) skips the conflict check.
+    int? ExpectedVersion = null);
 
 // ── TEMPLATE ───────────────────────────────────────────────
 public record TemplateDto(
@@ -293,7 +303,7 @@ public record CreateGuestRequest(string Name, int MaxAttendees);
 public record UpdateGuestRequest(string Name, int MaxAttendees);
 
 // ── CLIENT SELF-EDIT ───────────────────────────────────────
-public record ClientUpdateInvitationRequest(string Title, InvitationData Data);
+public record ClientUpdateInvitationRequest(string Title, InvitationData Data, int? ExpectedVersion = null);
 
 // ── LANDING PAGE SETTINGS ──────────────────────────────────
 // Public contact details shown on the landing page; every field is optional and blank ones
@@ -302,6 +312,11 @@ public record LandingSettingsDto(
     string? CompanyEmail, string? PhoneNumber, string? WhatsAppNumber, string? CompanyAddress,
     string? InstagramUrl, string? FacebookUrl, string? TikTokUrl, string? PinterestUrl,
     string? MapEmbedUrl);
+
+// ── TEAM ACTIVITY LOG ──────────────────────────────────────
+public record AuditEntryDto(
+    long Id, DateTime CreatedAt, string Action, string? EntityType, Guid? EntityId, Guid? InvitationId,
+    string? InvitationTitle, string? AdminName, string? AdminEmail, string? Details, string? IpAddress);
 
 // ── DEMO REQUESTS (landing page enquiry form) ──────────────
 public record DemoRequestSubmission(
@@ -318,4 +333,62 @@ public record DashboardSummary(
     Guid InvitationId, string Slug, string Title,
     DateTime? EventDate, int MaxAttendees,
     int TotalRsvps, int Attending, int Declined,
-    int TotalSeats, double AcceptRate);
+    int TotalSeats, double AcceptRate,
+    // Lets the dashboard decide whether to show the Seating tab without a second request.
+    bool SeatingEnabled = false);
+
+// ── GUEST SEATING ──────────────────────────────────────────
+// One seat = one person. Seat 1 is the invitee named on the guest list; seats 2..N are the rest of
+// their party, who exist nowhere else in the data (see GuestSeat's class comment), so each carries
+// an optional Label the couple can fill in.
+
+public record SeatDto(int SeatIndex, string? Label, int? TableNumber);
+
+public record SeatingGuestDto(
+    Guid GuestId, string Name, string Status,
+    int SelectedAttendees, int MaxAttendees, List<SeatDto> Seats);
+
+/// <summary>Everything the seating tab needs, in one round trip.</summary>
+public record SeatingPlanDto(
+    bool Enabled, int TableCount, string SeatingToken,
+    List<SeatingGuestDto> Guests,
+    int TotalSeats, int SeatedCount,
+    // Accepted RSVPs with no guest-list row behind them (someone replied through the generic
+    // link). They cannot be seated, because a seat hangs off a Guest, so the UI surfaces the
+    // count and offers to add them to the list.
+    int UnlistedRsvpCount,
+    // The interactive venue map, for the couple to set up. Null when seating is off.
+    SeatingMapDto? Map = null);
+
+public record UpdateSeatingSettingsRequest(int TableCount);
+
+// ── Interactive seating map ────────────────────────────────
+// A picture of the venue's real table layout with one marker per table. X and Y are fractions
+// (0–1) of the image's width and height, so a marker lands on its table at any display size.
+public record SeatingMarkerDto(int Table, double X, double Y);
+
+/// <summary>The map as the couple edits it: the switch, the image and every marker.</summary>
+public record SeatingMapDto(
+    bool Enabled, Guid? MediaId, string? ImageUrl, int? Width, int? Height,
+    List<SeatingMarkerDto> Markers);
+
+/// <summary>Saves the whole map at once: switch, image (null removes it) and the full marker list.</summary>
+public record UpdateSeatingMapRequest(bool Enabled, Guid? MediaId, List<SeatingMarkerDto>? Markers);
+
+/// <summary>
+/// The map as a guest receives it, only when it is on and has an image. No guest data: just the
+/// picture and where each table is on it.
+/// </summary>
+public record PublicSeatingMapDto(string ImageUrl, int? Width, int? Height, List<SeatingMarkerDto> Markers);
+
+public record SeatAssignment(int SeatIndex, string? Label, int? TableNumber);
+public record UpdateGuestSeatsRequest(List<SeatAssignment> Seats);
+
+/// <summary>Bulk move behind the "seat the whole party together" shortcut.</summary>
+public record AssignPartyRequest(Guid GuestId, int? TableNumber);
+
+// ── PUBLIC "find my table" lookup ──────────────────────────
+// Reached by an anonymous guest through the QR code. Deliberately thin: names and table numbers
+// only, never contact details, and only for guests who accepted.
+public record SeatingLookupResult(string Name, int? TableNumber);
+public record SeatingTableDto(int TableNumber, List<string> Names);

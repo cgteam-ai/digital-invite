@@ -653,7 +653,8 @@
 <body>
 
 <script src="../../../shared/demo-data.js"></script>
-<script src="../../../shared/invitation-music.js" defer></script>
+<script src="../../../shared/invitation-core.js?v=2026120101"></script>
+<script src="../../../shared/invitation-music.js?v=2026112601" defer></script>
 <script src="../../../shared/rsvp-guest-picker.js" defer></script>
 
 <div class="paper">
@@ -663,13 +664,10 @@
 
 <script>
 // ── API CONFIG ─────────────────────────────────────────
-const API_BASE = (typeof window !== 'undefined' && window.API_BASE)
-  ? window.API_BASE.replace(/\/$/, '')
-  : '';
+// Loading, personalisation and escaping come from the shared invitation core
+// (shared/invitation-core.js), so every template applies the same safety rules.
+const API_BASE = Invite.API_BASE;
 
-let CURRENT_SLUG = null;
-// Set when opened through a personal guest-list link (?g=<token>)
-let CURRENT_GUEST = null;
 
 // ── DEFAULT DATA ───────────────────────────────────────
 const DEFAULT_DATA = {
@@ -705,32 +703,13 @@ const DEFAULT_DATA = {
 };
 
 // ── HELPERS ────────────────────────────────────────────
-function decodeData(s) {
-  s = s.replace(/-/g, '+').replace(/_/g, '/');
-  while (s.length % 4) s += '=';
-  return JSON.parse(decodeURIComponent(escape(atob(s))));
-}
-function mergeDefaults(data) {
-  const out = JSON.parse(JSON.stringify(DEFAULT_DATA));
-  for (const k of Object.keys(data || {})) {
-    if (data[k] && typeof data[k] === 'object' && !Array.isArray(data[k]) && out[k]) {
-      out[k] = Object.assign({}, out[k], data[k]);
-    } else {
-      out[k] = data[k];
-    }
-  }
-  return out;
-}
+const mergeDefaults = data => Invite.mergeDefaults(DEFAULT_DATA, data);
 function parseQuery() {
   const raw = window.location.search.replace(/^\?/, '').replace(/\?/g, '&');
   return new URLSearchParams(raw);
 }
-const esc = s => String(s == null ? '' : s)
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-const nl2br = s => esc(s).replace(/\n/g, '<br>');
+const { esc, nl2br, mediaSrc } = Invite;
 // Resolve API-relative uploaded media (/api/public/media/<id>) against API_BASE.
-const mediaSrc = u => u && /^\/api\//.test(u) ? (API_BASE || '') + u : (u || '');
 
 /** yyyy-MM-dd (or any parseable date string) as a Date, or null. */
 function toDate(s) {
@@ -776,82 +755,17 @@ const ASTERISK = (function () {
  * nothing to run to. Take the top-level date as the fallback so the counter works off whichever
  * of the two the invitation actually has.
  */
-function withEventDate(data, eventDate) {
-  data.countdown = data.countdown || {};
-  if (!data.countdown.date && eventDate) data.countdown.date = String(eventDate).slice(0, 10);
-  return data;
-}
+
 
 // ── DATA LOADING ───────────────────────────────────────
-async function loadData() {
-  const params = parseQuery();
-
-  // ?demo=<key> renders the built-in sample invitation (sales/preview mode, no API call).
-  if (window.getDemoData) {
-    const demo = window.getDemoData(window.location.search);
-    if (demo) return mergeDefaults(demo);
-  }
-
-  const enc = params.get('d');
-  if (enc) {
-    try { return mergeDefaults(decodeData(enc)); }
-    catch (e) { console.warn('Bad ?d payload:', e); }
-  }
-
-  // Personal guest-list link (?g=<token>)
-  const token = params.get('g');
-  if (token) {
-    try {
-      const res = await fetch(`${API_BASE}/api/public/guest/${encodeURIComponent(token)}`, {
-        headers: { 'Accept': 'application/json' }
-      });
-      if (res.ok) {
-        const body = await res.json();
-        CURRENT_SLUG  = body.slug;
-        CURRENT_GUEST = Object.assign({ token }, body.guest || {});
-        return withEventDate(mergeDefaults(body.data || {}), body.eventDate);
-      }
-      console.warn('Guest API returned', res.status);
-    } catch (e) { console.warn('Guest API fetch failed:', e); }
-  }
-
-  const id = params.get('id');
-  if (id) {
-    CURRENT_SLUG = id;
-    try {
-      const res = await fetch(`${API_BASE}/api/public/invitations/${encodeURIComponent(id)}`, {
-        headers: { 'Accept': 'application/json' }
-      });
-      if (res.ok) {
-        const body = await res.json();
-        return withEventDate(mergeDefaults(body.data || {}), body.eventDate);
-      }
-      console.warn('API returned', res.status);
-    } catch (e) { console.warn('API fetch failed:', e); }
-    try {
-      const all = JSON.parse(localStorage.getItem('ic_people') || '{}');
-      if (all[id]) return mergeDefaults(all[id].data);
-    } catch { /* ignore */ }
-  }
-
-  return JSON.parse(JSON.stringify(DEFAULT_DATA));
-}
+const loadData = () => Invite.loadData(DEFAULT_DATA);
 
 // ── URL PERSONALIZATION ────────────────────────────────
 // Supports both the reference style (?name=&spouse=&max=) and the platform style (?gn=&np=).
 // Guest-list links (?g=) win over both.
-function getGuestName() {
-  if (CURRENT_GUEST && CURRENT_GUEST.name) return CURRENT_GUEST.name;
-  const p = parseQuery();
-  const gn = p.get('gn');
-  if (gn && gn.trim()) return gn.trim();
-  const name = (p.get('name') || '').trim();
-  const spouse = (p.get('spouse') || '').trim();
-  if (!name) return null;
-  return spouse && spouse !== 'null' ? `${name} & ${spouse}` : name;
-}
+const getGuestName = () => Invite.guestName();
 function getMaxOverride() {
-  if (CURRENT_GUEST && CURRENT_GUEST.maxAttendees) return CURRENT_GUEST.maxAttendees;
+  if (Invite.guest && Invite.guest.maxAttendees) return Invite.guest.maxAttendees;
   const p = parseQuery();
   const v = parseInt(p.get('np') || p.get('max'));
   return v > 0 ? v : null;
@@ -1275,7 +1189,7 @@ function renderClassifieds(data) {
       <div class="notice rv">
         ${m.title ? `<h3 class="classified-title">${esc(m.title)}</h3>` : ''}
         ${m.description ? `<p class="classified-desc">${nl2br(m.description)}</p>` : ''}
-        <a class="btn-link" href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.buttonText || 'Share Memories')}</a>
+        <a class="btn-link" href="${esc(InviteSafety.safeHref(m.url))}" target="_blank" rel="noopener">${esc(m.buttonText || 'Share Memories')}</a>
       </div>`);
   }
 
@@ -1297,11 +1211,13 @@ function build(data) {
   if (data.locations && data.locations.enabled !== false) parts.push(renderDetails(data));
   if (data.timeline  && data.timeline.enabled  !== false) parts.push(renderAgenda(data.timeline));
   (data.customSections || []).forEach(s => { if (s && s.enabled !== false) parts.push(renderArticle(s)); });
+  // Gifts before the RSVP, and the reply last, as on the other templates. The Classifieds carry
+  // the gifts together with the photo-sharing notice, so the block moves as one.
+  if (data.gallery && data.gallery.enabled !== false) parts.push(renderPictureDesk(data.gallery));
+  parts.push(renderClassifieds(data));
   if (data.rsvp && data.rsvp.enabled !== false) {
     parts.push(renderRsvp(data.rsvp, maxPeople, guestName, (data.cover || {}).greeting));
   }
-  if (data.gallery && data.gallery.enabled !== false) parts.push(renderPictureDesk(data.gallery));
-  parts.push(renderClassifieds(data));
   parts.push('<p class="colophon">Printed with love for one day only</p>');
 
   document.getElementById('main').innerHTML = parts.join('');
@@ -1543,14 +1459,14 @@ document.addEventListener('submit', async e => {
   const btn = form.querySelector('.btn-send');
   const original = btn.textContent;
 
-  if (CURRENT_SLUG) {
+  if (Invite.slug) {
     btn.disabled = true;
     btn.textContent = 'Sending...';
     try {
       const guestNames = attending
         ? name.split(/\s*(?:&|,| and )\s*/i).map(s => s.trim()).filter(Boolean)
         : [];
-      const res = await fetch(`${API_BASE}/api/public/invitations/${encodeURIComponent(CURRENT_SLUG)}/rsvp`, {
+      const res = await fetch(`${API_BASE}/api/public/invitations/${encodeURIComponent(Invite.slug)}/rsvp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify({
@@ -1559,7 +1475,7 @@ document.addEventListener('submit', async e => {
           contactName: name,
           message: wishes ? (wishes.value.trim() || null) : null,
           guests: guestNames.map(n => ({ fullName: n })),
-          guestToken: CURRENT_GUEST ? CURRENT_GUEST.token : null
+          guestToken: Invite.guest ? Invite.guest.token : null
         })
       });
       if (!res.ok) {

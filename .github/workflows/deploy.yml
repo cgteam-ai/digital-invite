@@ -248,6 +248,17 @@ jobs:
               | gzip > ~/backups/"pre-deploy-${STAMP}.sql.gz"
             # Keep the newest 10 so a small boot volume cannot fill up silently.
             ls -1t ~/backups/pre-deploy-*.sql.gz 2>/dev/null | tail -n +11 | xargs -r rm --
+
+            # Uploaded photos, videos and music live in the api_media volume, not the database,
+            # so the dump above does not contain them. Archive the volume read-only through the
+            # running API container (whose name is fixed, unlike the compose-prefixed volume
+            # name). Only 3 are kept: media archives are far larger than SQL dumps.
+            if docker inspect "${API_CONTAINER}" >/dev/null 2>&1; then
+              echo "-> backing up uploaded media to ~/backups/pre-deploy-media-${STAMP}.tar.gz"
+              docker run --rm --volumes-from "${API_CONTAINER}:ro" alpine:3.20 \
+                tar czf - -C /app/media_storage . < /dev/null > ~/backups/"pre-deploy-media-${STAMP}.tar.gz"
+              ls -1t ~/backups/pre-deploy-media-*.tar.gz 2>/dev/null | tail -n +4 | xargs -r rm --
+            fi
           fi
 
           # ── Fetch the requested revision ───────────────────────────────────

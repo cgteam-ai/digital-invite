@@ -21,15 +21,17 @@ public class GuestConfiguration : IEntityTypeConfiguration<Guest>
          .HasMaxLength(32)
          .HasDefaultValue(GuestRsvpStatus.Pending);
         b.Property(e => e.Token).HasColumnName("token").HasMaxLength(64).IsRequired();
-        // Slug uniqueness is enforced in application code, so the index is non-unique:
-        // adding a UNIQUE constraint would collide on the empty-string default of pre-existing rows.
+        // Personal-link slugs are globally unique. The application picks a free slug, but two
+        // couples importing the same name at the same moment could both pick it; the database is
+        // the only place that can settle that race. PARTIAL, so legacy rows still carrying the
+        // empty-string default (backfilled at startup) do not collide with each other.
         b.Property(e => e.Slug).HasColumnName("slug").HasMaxLength(160).IsRequired().HasDefaultValue("");
         b.Property(e => e.RespondedAt).HasColumnName("responded_at");
         b.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         b.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
 
         b.HasIndex(e => e.Token).IsUnique();
-        b.HasIndex(e => e.Slug);
+        b.HasIndex(e => e.Slug).IsUnique().HasFilter("slug <> ''");
         b.HasIndex(e => new { e.InvitationId, e.Name });
 
         b.HasOne(e => e.Invitation)

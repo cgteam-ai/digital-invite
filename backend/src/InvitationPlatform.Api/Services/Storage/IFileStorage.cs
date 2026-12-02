@@ -17,4 +17,7 @@ public interface IFileStorage
     Task<bool> DeleteAsync(string relativePath, CancellationToken ct = default);
 
     Task<bool> ExistsAsync(string relativePath, CancellationToken ct = default);
+
+    /// <summary>Deletes a folder and everything in it; a missing folder is not an error.</summary>
+    Task DeleteFolderAsync(string relativePath, CancellationToken ct = default);
 }

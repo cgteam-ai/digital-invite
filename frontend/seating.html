@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Guests reach this by scanning a QR code, so it is phone-first and must work one-handed. -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Find your table</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="/shared/config.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --gold: #c9a96e; --gold-light: #e8d5b0;
+    --bg: #0e0c0b; --panel: #181513; --panel-2: #221d19;
+    --border: rgba(201,169,110,.18);
+    --text: rgba(255,255,255,.88); --muted: rgba(255,255,255,.5);
+    --danger: #d96666;
+  }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'Jost', system-ui, sans-serif;
+    min-height: 100vh; display: flex; justify-content: center;
+    padding: 2rem 1.1rem 4rem;
+  }
+  .wrap { width: 100%; max-width: 460px; }
+
+  header { text-align: center; margin-bottom: 2rem; }
+  .eyebrow { font-size: .62rem; text-transform: uppercase; letter-spacing: 3px; color: var(--gold); }
+  h1 { font-family: 'Cormorant Garamond', serif; font-weight: 300; font-size: 1.9rem;
+       color: var(--gold-light); margin: .5rem 0 .2rem; line-height: 1.15; }
+  .when { font-size: .78rem; color: var(--muted); }
+
+  label.search-label { display: block; font-size: .62rem; text-transform: uppercase;
+                       letter-spacing: 2px; color: var(--muted); margin-bottom: .5rem; }
+  /* 16px minimum, or iOS Safari zooms the whole page on focus. */
+  #q { width: 100%; font-size: 16px; font-family: inherit; color: var(--text);
+       background: var(--panel-2); border: 1px solid var(--border);
+       border-radius: 6px; padding: .85rem 1rem; }
+  #q:focus { outline: none; border-color: var(--gold); }
+  .hint { font-size: .72rem; color: var(--muted); margin-top: .5rem; min-height: 1.1em; }
+  .legal-line { margin-top: 2.5rem; font-size: .72rem; color: var(--muted); text-align: center; }
+  .legal-line a { color: inherit; }
+
+  .results { margin-top: 1.4rem; list-style: none; }
+  .results li { margin-bottom: .5rem; }
+  .result-btn { width: 100%; text-align: left; display: flex; justify-content: space-between;
+                align-items: center; gap: 1rem; cursor: pointer; font-family: inherit;
+                background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+                border-radius: 6px; padding: .8rem 1rem; font-size: .9rem; }
+  .result-btn:hover, .result-btn:focus-visible { border-color: var(--gold); outline: none; }
+  .result-tbl { font-size: .72rem; color: var(--gold); white-space: nowrap; }
+  .result-tbl.none { color: var(--muted); }
+
+  /* Result card */
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+          padding: 1.8rem 1.4rem; text-align: center; margin-top: 1.4rem; }
+  .card .who { font-size: .8rem; color: var(--muted); }
+  .card .num { font-family: 'Cormorant Garamond', serif; font-weight: 300;
+               font-size: 4.4rem; line-height: 1; color: var(--gold-light); margin: .3rem 0 .1rem; }
+  .card .num-lbl { font-size: .62rem; text-transform: uppercase; letter-spacing: 3px; color: var(--gold); }
+  .card .unseated { font-size: .92rem; color: var(--muted); padding: 1rem 0; }
+
+  .mates { margin-top: 1.6rem; border-top: 1px solid var(--border); padding-top: 1.1rem; text-align: left; }
+  .mates h2 { font-size: .62rem; text-transform: uppercase; letter-spacing: 2px;
+              color: var(--muted); font-weight: 500; margin-bottom: .6rem; }
+  .mates ul { list-style: none; }
+  .mates li { font-size: .88rem; padding: .22rem 0; }
+  .mates li.self { color: var(--gold-light); }
+
+  .back { display: inline-block; margin-top: 1.4rem; background: none; border: none;
+          color: var(--gold); font-family: inherit; font-size: .78rem; cursor: pointer;
+          text-decoration: underline; text-underline-offset: 3px; }
+
+  /* ── Seating map ─────────────────────────────────────────────────────────
+     Shown instead of the big number when the couple has set up their venue plan. The plan sits in
+     a zoomable, pannable frame; the guest's table is circled in a softly pulsing red glow. */
+  .wrap.wide { max-width: 860px; }
+  .card.map-result { padding: 1.5rem 1rem 1.2rem; }
+  .map-result .you { font-family: 'Cormorant Garamond', serif; font-weight: 300; font-size: 1.85rem;
+                     line-height: 1.15; color: var(--gold-light); }
+  .map-result .you b { font-weight: 500; color: #fff; white-space: nowrap; }
+  .map-result .enjoy { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 1.15rem;
+                       color: var(--gold); margin-top: .25rem; }
+  .map-result .who { margin-top: .45rem; font-size: .72rem; letter-spacing: 1.5px; text-transform: uppercase; }
+
+  .plan { position: relative; margin: 1.1rem auto 0; overflow: hidden; border-radius: 8px;
+          border: 1px solid var(--border); background: #fff; touch-action: none; user-select: none;
+          -webkit-user-select: none; cursor: grab; max-width: 100%; }
+  .plan.grabbing { cursor: grabbing; }
+  .plan-inner { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; will-change: transform; }
+  .plan-inner.glide { transition: transform .9s cubic-bezier(.22,.8,.25,1); }
+  .plan-inner img { display: block; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
+  .plan-ctrl { display: flex; gap: 6px; align-items: center; margin: .65rem auto 0; }
+  .plan-ctrl .gap { flex: 1; }
+  .plan-ctrl button { height: 36px; padding: 0 .9rem; border-radius: 99px; cursor: pointer;
+                      background: var(--panel-2); color: var(--gold-light); border: 1px solid var(--border);
+                      font: 500 .72rem 'Jost', sans-serif; letter-spacing: .5px; }
+  .plan-ctrl button.sq { width: 36px; padding: 0; font-size: 1.05rem; line-height: 1; }
+  .plan-ctrl button:hover { border-color: var(--gold); }
+  .plan-ctrl button:active { transform: scale(.96); }
+  .plan-tip { font-size: .7rem; color: var(--muted); margin-top: .55rem; }
+
+  /* The guest's table: a red ring the size of a table on the plan (so it grows with the zoom),
+     glowing and pulsing, with a small label that stays readable at any zoom. */
+  .seat-ring { position: absolute; transform: translate(-50%, -50%); aspect-ratio: 1; border-radius: 50%;
+               border: 3px solid #e3242b; box-shadow: 0 0 0 2px rgba(255,255,255,.9), 0 0 18px 4px rgba(227,36,43,.55);
+               pointer-events: none; animation: ringPulse 1.8s ease-in-out infinite; }
+  .seat-ring::before, .seat-ring::after { content: ''; position: absolute; inset: -3px; border-radius: 50%;
+               border: 3px solid rgba(227,36,43,.75); animation: ringWave 1.8s ease-out infinite; }
+  .seat-ring::after { animation-delay: .9s; }
+  @keyframes ringPulse { 0%,100% { box-shadow: 0 0 0 2px rgba(255,255,255,.9), 0 0 14px 3px rgba(227,36,43,.45); }
+                         50% { box-shadow: 0 0 0 2px rgba(255,255,255,.9), 0 0 26px 9px rgba(227,36,43,.75); } }
+  @keyframes ringWave { 0% { transform: scale(1); opacity: .85; } 100% { transform: scale(1.9); opacity: 0; } }
+  .seat-tag { position: absolute; left: 50%; bottom: 100%; margin-bottom: 6px; white-space: nowrap;
+              transform: translateX(-50%) scale(var(--inv, 1)); transform-origin: 50% 100%;
+              background: #e3242b; color: #fff; font: 600 .7rem/1 'Jost', sans-serif; letter-spacing: .5px;
+              padding: .36rem .6rem; border-radius: 99px; box-shadow: 0 3px 10px rgba(0,0,0,.3); }
+  .seat-tag::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -5px;
+                     border: 5px solid transparent; border-top-color: #e3242b; }
+  @media (prefers-reduced-motion: reduce) {
+    .seat-ring, .seat-ring::before, .seat-ring::after { animation: none; }
+    .seat-ring::before, .seat-ring::after { display: none; }
+    .plan-inner.glide { transition: none; }
+  }
+
+  .msg { text-align: center; padding: 2.5rem 1rem; color: var(--muted); font-size: .88rem; }
+  .msg.error { color: var(--danger); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Seating</div>
+    <h1 id="title">Find your table</h1>
+    <div class="when" id="when"></div>
+  </header>
+
+  <div id="fatal" class="msg error" hidden></div>
+
+  <div id="searchPane" hidden>
+    <label class="search-label" for="q">Your name</label>
+    <input id="q" type="search" autocomplete="off" autocapitalize="words"
+           enterkeyhint="search" placeholder="Start typing your name…">
+    <div class="hint" id="hint">Type at least 2 letters.</div>
+    <ul class="results" id="results"></ul>
+  </div>
+
+  <div id="resultPane" hidden></div>
+
+  <p class="legal-line"><a href="/terms-and-conditions.html">Terms</a> · <a href="/privacy-policy.html">Privacy Policy</a></p>
+
+</div>
+
+<script>
+'use strict';
+
+const API_BASE = (window.API_BASE || '').replace(/\/$/, '');
+
+// The token is the whole credential, so it is read from the path the QR encodes
+// (/seating/<token>) and never written into the page as HTML.
+const TOKEN = (function () {
+  const m = window.location.pathname.match(/\/seating\/([^/?#]+)/);
+  if (m) return decodeURIComponent(m[1]);
+  return new URLSearchParams(window.location.search).get('t') || '';
+})();
+
+const el = id => document.getElementById(id);
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function fatal(msg) {
+  el('searchPane').hidden = true;
+  el('resultPane').hidden = true;
+  el('fatal').textContent = msg;
+  el('fatal').hidden = false;
+}
+
+async function get(path) {
+  const res = await fetch(API_BASE + '/api/public/seating/' + encodeURIComponent(TOKEN) + path, {
+    headers: { Accept: 'application/json' }
+  });
+  if (res.status === 429) throw new Error('Too many lookups. Please wait a minute and try again.');
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error((body && body.error) || 'Something went wrong.');
+  return body;
+}
+
+// The venue map, when the couple has set one up: { imageUrl, width, height, markers: [{table,x,y}] }.
+// Null otherwise, and the page behaves exactly as it always has.
+let MAP = null;
+
+// ── Boot ────────────────────────────────────────────────────────────────────
+(async function init() {
+  if (!TOKEN) return fatal('This seating link is not valid.');
+  try {
+    const info = await get('');
+    MAP = info.map || null;
+    // Fetch the plan while the guest types, so it is ready the moment they pick their name.
+    if (MAP) { const pre = new Image(); pre.src = API_BASE + MAP.imageUrl; }
+    if (info.title) {
+      el('title').textContent = info.title;
+      document.title = info.title + ' — Find your table';
+    }
+    if (info.eventDate) {
+      el('when').textContent = new Date(info.eventDate).toLocaleDateString(undefined, {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+      });
+    }
+    el('searchPane').hidden = false;
+    el('q').focus();
+  } catch (e) {
+    fatal(e.message);
+  }
+})();
+
+// ── Search ──────────────────────────────────────────────────────────────────
+let searchSeq = 0;      // guards against an earlier response landing after a later one
+let debounce = null;
+
+el('q').addEventListener('input', () => {
+  clearTimeout(debounce);
+  const raw = el('q').value.trim();
+
+  // Mirrors the server's minimum. Saying so up front is friendlier than an empty result list.
+  if (raw.length < 2) {
+    el('results').innerHTML = '';
+    el('hint').textContent = 'Type at least 2 letters.';
+    return;
+  }
+  el('hint').textContent = 'Searching…';
+  // Wait for a pause in typing. At the venue many guests share one Wi-Fi address and the lookup
+  // is rate limited per address, so every request saved here is room for another guest.
+  debounce = setTimeout(() => runSearch(raw), 400);
+});
+
+// Answers already fetched on this page, by lower-cased query: retyping or deleting back to an
+// earlier query costs no request.
+const searchCache = new Map();
+
+async function runSearch(query) {
+  const mySeq = ++searchSeq;
+  const key = query.toLowerCase();
+  let data;
+  try {
+    data = searchCache.get(key) || await get('/search?q=' + encodeURIComponent(query));
+    searchCache.set(key, data);
+  } catch (e) {
+    if (mySeq !== searchSeq) return;
+    el('results').innerHTML = '';
+    el('hint').textContent = e.message;
+    return;
+  }
+  if (mySeq !== searchSeq) return;   // a newer keystroke already won
+
+  const results = data.results || [];
+  if (!results.length) {
+    el('results').innerHTML = '';
+    el('hint').textContent = 'No match. Check the spelling, or ask one of the hosts.';
+    return;
+  }
+
+  el('hint').textContent = data.truncated
+    ? 'Showing the first matches — keep typing to narrow it down.'
+    : (results.length === 1 ? '1 match' : results.length + ' matches');
+
+  el('results').innerHTML = results.map((r, i) => {
+    const tbl = r.tableNumber == null
+      ? '<span class="result-tbl none">No table yet</span>'
+      : '<span class="result-tbl">Table ' + r.tableNumber + '</span>';
+    // Index into the array rather than interpolating the name into an attribute — avoids any
+    // quoting question entirely.
+    return '<li><button type="button" class="result-btn" data-i="' + i + '">'
+      + '<span>' + esc(r.name) + '</span>' + tbl + '</button></li>';
+  }).join('');
+
+  el('results').dataset.payload = JSON.stringify(results);
+}
+
+el('results').addEventListener('click', async ev => {
+  const btn = ev.target.closest('.result-btn');
+  if (!btn) return;
+  const results = JSON.parse(el('results').dataset.payload || '[]');
+  const pick = results[Number(btn.dataset.i)];
+  if (pick) showResult(pick);
+});
+
+// ── Result ──────────────────────────────────────────────────────────────────
+async function showResult(pick) {
+  el('searchPane').hidden = true;
+  const pane = el('resultPane');
+  pane.hidden = false;
+
+  if (pick.tableNumber == null) {
+    pane.innerHTML = '<div class="card">'
+      + '<div class="who">' + esc(pick.name) + '</div>'
+      + '<p class="unseated">Your table has not been assigned yet.<br>Please ask one of the hosts.</p>'
+      + '</div>'
+      + '<button class="back" type="button" id="backBtn">Search for another name</button>';
+    wireBack();
+    return;
+  }
+
+  // With the venue map: the plan, their table glowing on it. Without one, or if their table has
+  // no marker yet, the original card with the big table number.
+  const marker = MAP && (MAP.markers || []).find(m => m.table === Number(pick.tableNumber));
+  if (marker) {
+    pane.innerHTML = '<div class="card map-result">'
+      + '<div class="you">You are on <b>Table ' + Number(pick.tableNumber) + '</b></div>'
+      + '<div class="enjoy">Enjoy your evening!</div>'
+      + '<div class="who">' + esc(pick.name) + '</div>'
+      + '<div class="plan" id="plan" role="img" aria-label="Venue plan with Table ' + Number(pick.tableNumber) + ' highlighted">'
+      +   '<div class="plan-inner" id="planInner">'
+      +     '<img id="planImg" alt="" draggable="false">'
+      +     '<div class="seat-ring" id="seatRing"><span class="seat-tag">Your table</span></div>'
+      +   '</div>'
+      + '</div>'
+      // Under the plan rather than on it, so they never hide part of it on a small phone.
+      + '<div class="plan-ctrl">'
+      +   '<button type="button" id="pMine" aria-label="Zoom to my table">My table</button>'
+      +   '<button type="button" id="pAll" aria-label="Show the whole plan">Whole plan</button>'
+      +   '<span class="gap"></span>'
+      +   '<button type="button" id="pOut" class="sq" aria-label="Zoom out">&minus;</button>'
+      +   '<button type="button" id="pIn" class="sq" aria-label="Zoom in">+</button>'
+      + '</div>'
+      + '<div class="plan-tip">Pinch or double-tap to zoom, drag to look around.</div>'
+      + '<div class="mates" id="mates"><h2>Loading your table…</h2></div>'
+      + '</div>'
+      + '<button class="back" type="button" id="backBtn">Search for another name</button>';
+    document.querySelector('.wrap').classList.add('wide');
+    wireBack();
+    mountPlan(marker);
+  } else {
+    pane.innerHTML = '<div class="card">'
+      + '<div class="who">' + esc(pick.name) + '</div>'
+      + '<div class="num">' + Number(pick.tableNumber) + '</div>'
+      + '<div class="num-lbl">Table</div>'
+      + '<div class="mates" id="mates"><h2>Loading your table…</h2></div>'
+      + '</div>'
+      + '<button class="back" type="button" id="backBtn">Search for another name</button>';
+    wireBack();
+  }
+
+  try {
+    const t = await get('/table/' + Number(pick.tableNumber));
+    const names = t.names || [];
+    el('mates').innerHTML = '<h2>At your table</h2><ul>'
+      + names.map(n => '<li' + (n === pick.name ? ' class="self"' : '') + '>' + esc(n) + '</li>').join('')
+      + '</ul>';
+  } catch (e) {
+    el('mates').innerHTML = '<h2>At your table</h2><p style="font-size:.82rem;color:var(--muted)">'
+      + esc(e.message) + '</p>';
+  }
+}
+
+// ── The plan viewer ─────────────────────────────────────────────────────────
+// The picture and the ring live in one layer that is scaled and moved as a whole, so the ring
+// stays exactly on its table at every zoom. Positions are fractions of the picture.
+let plan = null;   // { s, tx, ty, w, h, marker } while a plan is on screen
+
+function mountPlan(marker) {
+  const box = el('plan'), inner = el('planInner'), img = el('planImg');
+  const iw = MAP.width || 1000, ih = MAP.height || 800;
+
+  // As large as the column allows, but never taller than ~58% of the screen, so the message
+  // above and the controls stay in view without scrolling.
+  function size() {
+    const pcs = getComputedStyle(box.parentElement);   // the card's inner width, without its padding
+    const maxW = box.parentElement.clientWidth - parseFloat(pcs.paddingLeft) - parseFloat(pcs.paddingRight);
+    const maxH = Math.max(220, window.innerHeight * 0.58);
+    let w = maxW, h = w * ih / iw;
+    if (h > maxH) { h = maxH; w = h * iw / ih; }
+    box.style.width = Math.round(w) + 'px';
+    box.style.height = Math.round(h) + 'px';
+    const ctrl = box.nextElementSibling;   // the zoom buttons line up under the plan
+    if (ctrl && ctrl.classList.contains('plan-ctrl')) ctrl.style.width = Math.round(w) + 'px';
+    return { w: Math.round(w), h: Math.round(h) };
+  }
+
+  // Ring size: a table's width on the plan, estimated from how far apart the tables are (the
+  // median distance to the nearest neighbouring table), so it suits any venue's drawing.
+  const ms = MAP.markers || [];
+  let ring = 0.09;
+  if (ms.length > 1) {
+    const nn = ms.map(a => Math.min(...ms.filter(b => b !== a)
+      .map(b => Math.hypot((a.x - b.x) * iw, (a.y - b.y) * ih)))).sort((p, q) => p - q);
+    ring = (nn[Math.floor(nn.length / 2)] * 0.92) / iw;
+  }
+  ring = Math.min(0.16, Math.max(0.035, ring));
+  const r = el('seatRing');
+  r.style.left = (marker.x * 100) + '%';
+  r.style.top = (marker.y * 100) + '%';
+  r.style.width = (ring * 100) + '%';
+
+  const dim = size();
+  plan = { s: 1, tx: 0, ty: 0, w: dim.w, h: dim.h, marker };
+  img.src = API_BASE + MAP.imageUrl;
+  apply(false);
+
+  // On a phone the plan is small, so after a moment glide in toward the guest's table.
+  if (dim.w < 560) setTimeout(() => { if (plan) flyTo(marker, 2, true); }, 900);
+
+  el('pMine').onclick = () => flyTo(marker, Math.max(plan.s, 2.2), true);
+  el('pAll').onclick = () => { plan.s = 1; plan.tx = 0; plan.ty = 0; apply(true); };
+  el('pIn').onclick = () => zoomAt(plan.w / 2, plan.h / 2, plan.s * 1.5, true);
+  el('pOut').onclick = () => zoomAt(plan.w / 2, plan.h / 2, plan.s / 1.5, true);
+
+  // Pointer gestures: one finger (or the mouse) pans, two fingers pinch.
+  const pts = new Map();
+  let start = null, lastTap = 0;
+  box.addEventListener('pointerdown', e => {
+    if (e.target.closest('.plan-ctrl')) return;
+    try { box.setPointerCapture(e.pointerId); } catch { /* keep the gesture even if capture is refused */ }
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    start = snapshot();
+    box.classList.add('grabbing');
+    // Double-tap (or double-click) zooms in on that spot; again zooms back out.
+    if (pts.size === 1) {
+      const now = Date.now();
+      if (now - lastTap < 300) {
+        const p = local(e);
+        if (plan.s > 1.6) { plan.s = 1; plan.tx = 0; plan.ty = 0; apply(true); }
+        else zoomAt(p.x, p.y, 2.6, true);
+        lastTap = 0;
+      } else lastTap = now;
+    }
+  });
+  box.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1 && start.pts.length === 1) {
+      const p = [...pts.values()][0];
+      plan.tx = start.tx + (p.x - start.pts[0].x);
+      plan.ty = start.ty + (p.y - start.pts[0].y);
+      apply(false);
+    } else if (pts.size === 2 && start.pts.length === 2) {
+      const [a, b] = [...pts.values()];
+      const d0 = Math.hypot(start.pts[0].x - start.pts[1].x, start.pts[0].y - start.pts[1].y) || 1;
+      const d1 = Math.hypot(a.x - b.x, a.y - b.y);
+      const rect = box.getBoundingClientRect();
+      const m0 = { x: (start.pts[0].x + start.pts[1].x) / 2 - rect.left, y: (start.pts[0].y + start.pts[1].y) / 2 - rect.top };
+      const m1 = { x: (a.x + b.x) / 2 - rect.left, y: (a.y + b.y) / 2 - rect.top };
+      const s = clampS(start.s * d1 / d0);
+      // Keep the point under the fingers fixed while scaling, and let it follow them.
+      plan.s = s;
+      plan.tx = m1.x - (m0.x - start.tx) * s / start.s;
+      plan.ty = m1.y - (m0.y - start.ty) * s / start.s;
+      apply(false);
+    }
+  });
+  const end = e => {
+    pts.delete(e.pointerId);
+    start = snapshot();
+    if (!pts.size) box.classList.remove('grabbing');
+  };
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+  box.addEventListener('wheel', e => {
+    e.preventDefault();
+    const p = local(e);
+    zoomAt(p.x, p.y, plan.s * Math.exp(-e.deltaY * 0.0015), false);
+  }, { passive: false });
+
+  function snapshot() {
+    return { s: plan.s, tx: plan.tx, ty: plan.ty, pts: [...pts.values()].map(p => ({ ...p })) };
+  }
+  function local(e) {
+    const rect = box.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  window.addEventListener('resize', onResize);
+  function onResize() {
+    if (!plan || !document.body.contains(box)) { window.removeEventListener('resize', onResize); return; }
+    const d = size();
+    // Keep the same view of the plan when the screen turns or resizes.
+    const k = d.w / plan.w;
+    plan.w = d.w; plan.h = d.h; plan.tx *= k; plan.ty *= k;
+    apply(false);
+  }
+}
+
+function clampS(s) { return Math.min(5, Math.max(1, s)); }
+
+/** Zoom to scale s around the point (px, py) of the frame. */
+function zoomAt(px, py, s, glide) {
+  s = clampS(s);
+  plan.tx = px - (px - plan.tx) * s / plan.s;
+  plan.ty = py - (py - plan.ty) * s / plan.s;
+  plan.s = s;
+  apply(glide);
+}
+
+/** Centre the view on a table at scale s. */
+function flyTo(m, s, glide) {
+  plan.s = clampS(s);
+  plan.tx = plan.w / 2 - m.x * plan.w * plan.s;
+  plan.ty = plan.h / 2 - m.y * plan.h * plan.s;
+  apply(glide);
+}
+
+/** Keep the plan covering the frame (no empty edges), then draw. */
+function apply(glide) {
+  const inner = el('planInner');
+  if (!inner) return;
+  plan.tx = Math.min(0, Math.max(plan.w - plan.w * plan.s, plan.tx));
+  plan.ty = Math.min(0, Math.max(plan.h - plan.h * plan.s, plan.ty));
+  inner.classList.toggle('glide', !!glide);
+  inner.style.transform = 'translate(' + plan.tx + 'px,' + plan.ty + 'px) scale(' + plan.s + ')';
+  // The label keeps its size whatever the zoom.
+  inner.style.setProperty('--inv', String(1 / plan.s));
+}
+
+function wireBack() {
+  el('backBtn').addEventListener('click', () => {
+    plan = null;
+    document.querySelector('.wrap').classList.remove('wide');
+    el('resultPane').hidden = true;
+    el('resultPane').innerHTML = '';
+    el('searchPane').hidden = false;
+    el('q').select();
+    el('q').focus();
+  });
+}
+</script>
+</body>
+</html>

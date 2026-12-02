@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Loading invitation…</title>
-<script src="./shared/config.js"></script>
+<script src="/shared/config.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -44,7 +44,9 @@
     const res = await fetch(url, { headers: { Accept: 'application/json' } });
 
     if (!res.ok) {
-      document.getElementById('msg').textContent = 'Invitation not found.';
+      document.getElementById('msg').textContent = res.status === 429
+        ? 'Too many attempts from this connection. Please wait a few minutes and try again.'
+        : 'Invitation not found.';
       return;
     }
 
@@ -60,6 +62,9 @@
     const target = new URLSearchParams(params);
     target.delete('g');
     target.delete('id');
+    // Never forward an inline-content payload: ?d= used to let any link replace the invitation's
+    // content. Templates no longer read it; it is dropped here too so old links stay inert.
+    target.delete('d');
     if (guestKey) target.set('g', guestKey);
     else          target.set('id', id);
 

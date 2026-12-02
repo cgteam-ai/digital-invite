@@ -7,6 +7,10 @@ using InvitationPlatform.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats;
+using SixLabors.ImageSharp.Formats.Gif;
+using SixLabors.ImageSharp.Formats.Jpeg;
+using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.Processing;
 
@@ -24,6 +28,36 @@ public class MediaService(
     ILogger<MediaService> log)
 {
     private readonly MediaOptions _opt = options.Value;
+
+    /// <summary>
+    /// Only the formats we accept. ImageSharp picks a decoder from the file's bytes, not from the
+    /// declared content type, so with the default configuration a file labelled image/png could
+    /// still reach the BMP, TIFF, TGA, PBM or QOI decoders. Fewer decoders, less attack surface.
+    /// </summary>
+    private static readonly Configuration DecoderConfig = new(
+        new JpegConfigurationModule(), new PngConfigurationModule(),
+        new WebpConfigurationModule(), new GifConfigurationModule());
+
+    private static readonly DecoderOptions Decoding = new() { Configuration = DecoderConfig, MaxFrames = 100 };
+
+    /// <summary>
+    /// Reads only the header and refuses anything whose decoded size would be unreasonable. A few
+    /// kilobytes of compressed PNG can declare 20000×20000 pixels — 1.6 GB once decoded — which
+    /// is how a single upload could take the API down. Checked before any pixels are decoded.
+    /// </summary>
+    private ImageInfo IdentifyWithinLimits(byte[] bytes)
+    {
+        ImageInfo info;
+        try { info = Image.Identify(Decoding, bytes); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw new MediaException("The image could not be read. Please upload a valid image file.");
+        }
+        if (info.Width <= 0 || info.Height <= 0 || (long)info.Width * info.Height > _opt.MaxImagePixels)
+            throw new MediaException(
+                $"The image is too large ({info.Width}×{info.Height}). Please upload a picture under {_opt.MaxImagePixels / 1_000_000} megapixels.");
+        return info;
+    }
 
     public static string UrlFor(Guid mediaId) => $"/api/public/media/{mediaId}";
     private static string RelativePath(Guid invitationId, string storedFileName) => $"{invitationId}/{storedFileName}";
@@ -66,9 +100,10 @@ public class MediaService(
         {
             // Re-encode photos to size-capped WebP: smaller payloads, strips metadata, and
             // neutralises anything malicious masquerading as an image.
+            IdentifyWithinLimits(bytes);
             try
             {
-                using var image = Image.Load(bytes);
+                using var image = Image.Load(Decoding, bytes);
                 if (Math.Max(image.Width, image.Height) > _opt.MaxImageDimension)
                 {
                     image.Mutate(x => x.Resize(new ResizeOptions
@@ -92,8 +127,8 @@ public class MediaService(
         }
         else if (kind == MediaKind.Image) // animated GIF kept as-is; just read its dimensions
         {
-            try { var info = Image.Identify(bytes); width = info.Width; height = info.Height; }
-            catch { /* dimensions are best-effort */ }
+            var info = IdentifyWithinLimits(bytes);
+            width = info.Width; height = info.Height;
         }
 
         var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
@@ -109,6 +144,12 @@ public class MediaService(
             log.LogInformation("Media dedup hit for invitation {Invitation} (hash {Hash})", invitationId, hash);
             return ToDto(existing);
         }
+
+        // Per-invitation storage budget, so one account cannot fill the shared disk.
+        var used = await db.UserMedia.Where(m => m.InvitationId == invitationId).SumAsync(m => (long?)m.ByteSize, ct) ?? 0;
+        if (used + bytes.Length > _opt.MaxBytesPerInvitation)
+            throw new MediaException(
+                $"This invitation has reached its storage limit ({_opt.MaxBytesPerInvitation / (1024 * 1024)} MB). Delete unused files and try again.");
 
         var storedFileName = $"{hash}.{ext}";
         await storage.SaveAsync(RelativePath(invitationId, storedFileName), new MemoryStream(bytes), ct);
@@ -131,6 +172,10 @@ public class MediaService(
             kind, media.Id, media.ByteSize, invitationId);
         return ToDto(media);
     }
+
+    /// <summary>Removes every stored file of an invitation (called when the invitation is deleted).</summary>
+    public Task DeleteAllFilesAsync(Guid invitationId, CancellationToken ct = default) =>
+        storage.DeleteFolderAsync(invitationId.ToString(), ct);
 
     public async Task<bool> DeleteAsync(Guid invitationId, Guid mediaId, CancellationToken ct = default)
     {
