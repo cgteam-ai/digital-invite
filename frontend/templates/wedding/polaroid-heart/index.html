@@ -248,7 +248,7 @@
 <body>
 
 <script src="../../../shared/demo-data.js"></script>
-<script src="../../../shared/invitation-core.js?v=2026120701"></script>
+<script src="../../../shared/invitation-core.js?v=2026120702"></script>
 <script src="../../../shared/invitation-music.js?v=2026112601" defer></script>
 <script src="../../../shared/rsvp-guest-picker.js" defer></script>
 
@@ -733,7 +733,7 @@ document.addEventListener('submit', async e => {
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         btn.disabled = false; btn.textContent = original;
-        return alert(err.error || `Submission failed (${res.status}). Please try again.`);
+        return alert(Invite.rsvpFailure(res.status, err));
       }
     } catch {
       btn.disabled = false; btn.textContent = original;
