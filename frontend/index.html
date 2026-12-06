@@ -353,7 +353,7 @@ const TEMPLATES = [
   {
     name: 'Blush Lilac', event: 'Wedding', category: 'wedding', key: 'blush-lilac',
     desc: 'Lavender and blush: a ribbon-tied envelope that opens and the couple’s photo behind the countdown.',
-    thumb: '/assets/blush-lilac/thumb.jpg'
+    thumb: '/assets/blush-lilac/thumb.jpg?v=2026120601'
   },
   {
     name: 'Serene Beige', event: 'Wedding', category: 'wedding', key: 'serene-beige',
@@ -518,8 +518,9 @@ function templateUrl(t) {
 }
 
 // Each design has a portrait card.webp (its first screen on a phone) beside its thumb.jpg. A
-// template added with only a thumbnail still shows: the card falls back to the thumbnail.
-const cardImage = t => t.thumb.replace(/[^/]+$/, 'card.webp');
+// template added with only a thumbnail still shows: the card falls back to the thumbnail. A
+// version on the thumbnail (?v=…, when its images are replaced) carries over to the card.
+const cardImage = t => t.thumb.replace(/[^/?]+(\?.*)?$/, 'card.webp$1');
 const ARROW_OUT = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 8.5l5-5M4.5 3.5h4v4"/></svg>';
 const ARROW = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h8.5M7 3l3 3-3 3"/></svg>';
 
