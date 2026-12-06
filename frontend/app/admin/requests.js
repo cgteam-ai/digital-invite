@@ -69,7 +69,7 @@ async function sendTestEmail(btn) {
     toast(`Test email sent to ${res.sentTo}`, 'success');
   } catch (e) {
     toast(e.message, 'error');
-    alert('Test email failed:\n\n' + e.message);
+    await UI.alert({ title: 'Test email failed', message: e.message });
   } finally {
     btn.disabled = false; btn.textContent = original;
   }

@@ -1,0 +1,74 @@
+/* In-page dialogs (app/shared/dialog.js). Uses the admin and dashboard palette variables, with
+   fallbacks so the file also works on its own. */
+.dlg-backdrop {
+  position: fixed; inset: 0; z-index: 1000;
+  display: flex; align-items: center; justify-content: center;
+  padding: 1rem;
+  background: rgba(8, 6, 5, .72);
+  opacity: 0; transition: opacity .16s ease;
+}
+.dlg-backdrop.dlg-in { opacity: 1; }
+.dlg {
+  width: 100%; max-width: 420px; max-height: calc(100vh - 2rem); overflow: auto;
+  padding: 1.5rem 1.5rem 1.25rem;
+  background: var(--panel, #181513);
+  border: 1px solid var(--border-strong, rgba(201,169,110,.4));
+  border-radius: 8px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.55);
+  color: var(--text, rgba(255,255,255,.85));
+  font-family: 'Jost', system-ui, sans-serif;
+  transform: translateY(8px) scale(.98); transition: transform .16s ease;
+}
+.dlg-in .dlg { transform: none; }
+.dlg-title {
+  margin: 0 0 .6rem;
+  font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 400; font-size: 1.5rem;
+  color: var(--gold-light, #e8d5b0);
+}
+.dlg-msg { margin: 0 0 1rem; font-size: .88rem; line-height: 1.55; white-space: pre-line; color: var(--text, rgba(255,255,255,.85)); }
+.dlg-form { margin: 0; }
+.dlg-field { display: block; margin-bottom: .85rem; }
+.dlg-label {
+  display: block; margin-bottom: .35rem;
+  font-size: .66rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted, rgba(255,255,255,.5));
+}
+.dlg-input {
+  width: 100%; box-sizing: border-box;
+  padding: .7rem .8rem; min-height: 44px;
+  background: var(--panel-2, #221d19); color: var(--white, #fff);
+  border: 1px solid var(--border, rgba(201,169,110,.18)); border-radius: 4px;
+  font-family: inherit; font-size: 16px; /* 16px stops iOS zooming into the field */
+}
+.dlg-input:focus { outline: none; border-color: var(--gold, #c9a96e); }
+.dlg-copy {
+  margin: 0 0 1rem; padding: .8rem .9rem;
+  background: var(--panel-2, #221d19); border: 1px solid var(--border, rgba(201,169,110,.18)); border-radius: 4px;
+  font-family: ui-monospace, Consolas, monospace; font-size: .85rem; line-height: 1.6;
+  color: var(--white, #fff); white-space: pre-wrap; word-break: break-all; user-select: all;
+}
+.dlg-err { min-height: 1.1em; margin: 0 0 .4rem; font-size: .78rem; color: var(--danger, #d96666); }
+.dlg-err:empty { min-height: 0; margin: 0; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: .6rem; flex-wrap: wrap; margin-top: .4rem; }
+.dlg-btn {
+  min-height: 42px; padding: .6rem 1.15rem;
+  border-radius: 4px; cursor: pointer;
+  font-family: inherit; font-size: .7rem; letter-spacing: 2px; text-transform: uppercase;
+  transition: opacity .15s, background .15s, border-color .15s;
+}
+.dlg-btn:focus-visible { outline: 2px solid var(--gold, #c9a96e); outline-offset: 2px; }
+.dlg-btn-primary { background: linear-gradient(135deg, var(--gold-dark, #9a7a4a), var(--gold, #c9a96e)); border: none; color: var(--bg, #0e0c0b); font-weight: 600; }
+.dlg-btn-primary:hover { opacity: .88; }
+.dlg-btn-danger { background: rgba(217,102,102,.12); border: 1px solid var(--danger, #d96666); color: var(--danger, #d96666); font-weight: 600; }
+.dlg-btn-danger:hover { background: rgba(217,102,102,.22); }
+.dlg-btn-ghost { background: transparent; border: 1px solid var(--border, rgba(201,169,110,.18)); color: var(--muted, rgba(255,255,255,.5)); }
+.dlg-btn-ghost:hover { border-color: var(--gold, #c9a96e); color: var(--gold-light, #e8d5b0); }
+
+@media (max-width: 480px) {
+  .dlg-backdrop { align-items: flex-end; padding: 0; }
+  .dlg { max-width: none; border-radius: 12px 12px 0 0; padding-bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
+  .dlg-actions { flex-direction: column-reverse; }
+  .dlg-btn { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dlg-backdrop, .dlg { transition: none; }
+}
