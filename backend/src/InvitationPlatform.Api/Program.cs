@@ -201,6 +201,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 // is the wrong shape: one invitation page pulls dozens of images from /api/public/media, so a
 // budget large enough for that would be useless against someone guessing passwords.
 builder.Services.AddSingleton<GuestLinkGuard>();
+builder.Services.AddSingleton<LoginGuard>();
 
 // ── Team activity log + retention of personal data (privacy policy, section 6) ──
 builder.Services.AddHttpContextAccessor();
@@ -231,7 +232,9 @@ builder.Services.AddRateLimiter(o =>
             QueueLimit = 0,
             AutoReplenishment = true
         }));
-    PerIp(o, RateLimitPolicies.Auth, 10, TimeSpan.FromMinutes(5));
+    // A flood ceiling only: wrong passwords are counted per account by LoginGuard, which never
+    // counts a correct one, so this can be roomy enough for a shared carrier or office address.
+    PerIp(o, RateLimitPolicies.Auth, 30, TimeSpan.FromMinutes(5));
     PerIp(o, RateLimitPolicies.PublicWrite, 20, TimeSpan.FromMinutes(1));
     PerIp(o, RateLimitPolicies.DemoRequest, 5, TimeSpan.FromMinutes(10));
 

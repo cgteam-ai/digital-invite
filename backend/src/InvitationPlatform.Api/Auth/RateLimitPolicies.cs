@@ -22,9 +22,10 @@ public static class RateLimitPolicies
     public const string SeatingLookup = "seating-lookup";
 
     /// <summary>
-    /// Logins and password changes. A person mistypes a password a few times; a guessing
-    /// script needs thousands. 10 attempts per 5 minutes per IP stops the second without
-    /// bothering the first.
+    /// Sign-ins and password changes: a flood ceiling of 30 requests per 5 minutes per IP. Password
+    /// guessing itself is stopped by <see cref="LoginGuard"/>, which counts wrong passwords per
+    /// account and never counts a correct one, so real people sharing an address are not refused.
+    /// Sign-out is exempt.
     /// </summary>
     public const string Auth = "auth";
 

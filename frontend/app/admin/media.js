@@ -562,8 +562,8 @@ function addCustomSection() {
   currentInv.data.customSections.push({ enabled: true, label: '', title: 'New section', body: '', image: '' });
   dirty = true; renderEditor();
 }
-function removeCustom(idx) {
-  if (!confirm('Remove this custom page?')) return;
+async function removeCustom(idx) {
+  if (!await UI.confirm({ title: 'Remove this custom page?', message: 'Its title, text and picture are removed from the invitation when you save.', ok: 'Remove', danger: true })) return;
   currentInv.data.customSections.splice(idx, 1);
   dirty = true; renderEditor();
 }

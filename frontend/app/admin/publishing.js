@@ -34,13 +34,13 @@ async function saveCurrent() {
 
 async function reloadCurrent() {
   if (!currentInv) return;
-  if (dirty && !confirm('Discard unsaved changes?')) return;
+  if (dirty && !await UI.confirm({ title: 'Discard unsaved changes?', message: 'The edits you have not saved will be lost.', ok: 'Discard', danger: true })) return;
   await selectInvitation(currentInv.id);
 }
 
 async function publishInvitation() {
   if (!currentInv) return;
-  if (dirty && !confirm('You have unsaved changes. Save and publish?')) return;
+  if (dirty && !await UI.confirm({ title: 'Save and publish?', message: 'You have unsaved changes. They will be saved, then the invitation goes live.', ok: 'Save and publish' })) return;
   try {
     if (dirty) await api('PUT', `/api/admin/invitations/${currentInv.id}`, {
       title: currentInv.title, slug: currentInv.slug, eventType: currentInv.eventType,
@@ -58,7 +58,7 @@ async function publishInvitation() {
 
 async function unpublishInvitation() {
   if (!currentInv) return;
-  if (!confirm('Unpublish this invitation? The public URL will stop working.')) return;
+  if (!await UI.confirm({ title: 'Unpublish this invitation?', message: 'The public link and every guest link stop working until you publish again.', ok: 'Unpublish', danger: true })) return;
   try {
     await api('POST', `/api/admin/invitations/${currentInv.id}/unpublish`);
     toast('Unpublished', 'success');
@@ -69,7 +69,11 @@ async function unpublishInvitation() {
 
 async function deleteInvitation() {
   if (!currentInv) return;
-  if (!confirm(`Delete "${currentInv.title}" and all of its RSVPs? This cannot be undone.`)) return;
+  if (!await UI.confirm({
+    title: 'Delete this invitation?',
+    message: `"${currentInv.title}", all of its RSVPs, guests, photos and the couple's account are deleted. This cannot be undone.`,
+    ok: 'Delete permanently', danger: true
+  })) return;
   try {
     await api('DELETE', `/api/admin/invitations/${currentInv.id}`);
     currentId = null; currentInv = null; dirty = false;
@@ -203,7 +207,12 @@ async function createClient() {
     toast('Client account created', 'success');
     renderClientAccountCard();
     const loginWith = email || phone;
-    alert(`Share these credentials with the couple:\n\nLogin:    ${loginWith}\nPassword: ${pw}\n\nThey can sign in with their email or phone, and will be required to change the password on first login.`);
+    await UI.alert({
+      title: 'Couple account created',
+      message: 'Share these sign-in details with the couple. They will be asked to choose their own password the first time they sign in.',
+      copy: `Sign in: ${location.origin}/dashboard\nLogin:    ${loginWith}\nPassword: ${pw}`,
+      ok: 'Done'
+    });
   } catch (e) { toast(e.message, 'error'); }
 }
 

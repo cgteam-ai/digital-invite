@@ -280,6 +280,15 @@ async function security() {
   check('client login rate limited', limited);
   IP = nextIp();
   check('real login still works from another IP', (await call('POST', '/api/auth/admin/login', { body: ADMIN })).status === 200);
+  // Only wrong passwords are counted: people sharing one carrier or office address, all typing
+  // the right password, are never refused — and signing out never uses up attempts.
+  IP = nextIp();
+  let shared = 0;
+  for (let i = 0; i < 20; i++) if ((await call('POST', '/api/auth/admin/login', { body: ADMIN })).status === 200) shared++;
+  check('20 correct sign-ins from one shared address all succeed', shared === 20, `${shared}/20`);
+  let outs = 0;
+  for (let i = 0; i < 30; i++) if ((await call('POST', '/api/auth/client/logout', { headers: { 'X-CSRF': '1' } })).status === 200) outs++;
+  check('sign-out is never rate limited', outs === 30, `${outs}/30`);
 
   section('SECURITY: unsafe links');
   IP = nextIp();
