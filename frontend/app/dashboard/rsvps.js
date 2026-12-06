@@ -82,8 +82,17 @@ function switchTab(tab, el) {
     const panel = document.getElementById('tab-' + t);
     if (panel) panel.style.display = t === tab ? '' : 'none';
   });
+  // Replies arrive while the dashboard is open: refetch them each time the couple comes back here.
+  if (tab === 'guests') loadDashboard();
   if (tab === 'edit' && !invEditData) loadEditForm();
   if (tab === 'guestlist' && !guestListLoaded) loadGuestList();
   if (tab === 'seating') loadSeating();
 }
 
+
+// Coming back to the browser tab (e.g. after sharing a link on WhatsApp) shows the latest replies.
+document.addEventListener('visibilitychange', () => {
+  const panel = document.getElementById('tab-guests');
+  if (document.visibilityState === 'visible' && panel && panel.style.display !== 'none'
+      && document.getElementById('app').classList.contains('visible')) loadDashboard();
+});

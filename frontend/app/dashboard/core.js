@@ -73,7 +73,7 @@ async function doLogin() {
   try {
     const res = await fetch(API_BASE + '/api/auth/client/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-CSRF': '1' },
       body: JSON.stringify({ email, password })
     });
     const data = await res.json().catch(() => null);
@@ -175,7 +175,7 @@ async function loadDashboard() {
 
     const viewLink = document.getElementById('viewInvLink');
     if (summary.slug) {
-      viewLink.href = `${window.location.origin}/index?id=${encodeURIComponent(summary.slug)}`;
+      viewLink.href = `${window.location.origin}/invitation?id=${encodeURIComponent(summary.slug)}`;
     } else {
       viewLink.style.display = 'none';
     }
@@ -201,7 +201,7 @@ async function loadDashboard() {
     const linksEl = document.getElementById('inviteLinks');
     if (summary.slug) {
       currentSlug = summary.slug;
-      const url = `${window.location.origin}/index?id=${encodeURIComponent(summary.slug)}`;
+      const url = `${window.location.origin}/invitation?id=${encodeURIComponent(summary.slug)}`;
       linksEl.innerHTML = `
         <p style="font-size:.75rem;color:var(--muted);margin-bottom:.6rem;">
           Share this generic link with anyone. For named guests with a fixed seat count,
