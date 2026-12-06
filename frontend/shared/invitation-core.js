@@ -457,6 +457,9 @@
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             if (btn) { btn.disabled = false; btn.textContent = original; }
+            // 429: many replies from the same network at once (a carrier's shared address). The
+            // reply was not saved; say so plainly instead of showing a status code.
+            if (res.status === 429) return showError(form, 'Lots of guests are replying from your network right now. Please wait a minute and send your reply again.');
             return showError(form, err.error || `Submission failed (${res.status}). Please try again.`);
           }
         } catch {

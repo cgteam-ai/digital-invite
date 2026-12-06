@@ -31,7 +31,8 @@ public static class RateLimitPolicies
 
     /// <summary>
     /// Anonymous writes that cost us something per call: RSVP submissions (rows in the couple's
-    /// dashboard) — 20 a minute per IP, enough for a family sharing one Wi-Fi.
+    /// dashboard). A token bucket per IP (burst 100, 60 a minute): guests on one carrier share an
+    /// address, and a wedding replies in a rush right after the link is shared. See Program.cs.
     /// </summary>
     public const string PublicWrite = "public-write";
 

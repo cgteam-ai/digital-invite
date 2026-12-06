@@ -235,7 +235,21 @@ builder.Services.AddRateLimiter(o =>
     // A flood ceiling only: wrong passwords are counted per account by LoginGuard, which never
     // counts a correct one, so this can be roomy enough for a shared carrier or office address.
     PerIp(o, RateLimitPolicies.Auth, 30, TimeSpan.FromMinutes(5));
-    PerIp(o, RateLimitPolicies.PublicWrite, 20, TimeSpan.FromMinutes(1));
+    // RSVPs. Guests on the same mobile carrier share one address (carrier-grade NAT is the norm
+    // here), and most of a wedding replies in the minutes after the couple shares the link. The
+    // flat 20 a minute turned real guests away under load testing, so: a token bucket per address,
+    // a burst of 100 for that rush, refilled at 60 a minute. Spam is still slowed to one reply a
+    // second per address; the e2e suite checks both sides.
+    o.AddPolicy(RateLimitPolicies.PublicWrite, http => RateLimitPartition.GetTokenBucketLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new TokenBucketRateLimiterOptions
+        {
+            TokenLimit = 100,
+            TokensPerPeriod = 15,
+            ReplenishmentPeriod = TimeSpan.FromSeconds(15),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
     PerIp(o, RateLimitPolicies.DemoRequest, 5, TimeSpan.FromMinutes(10));
 
     o.OnRejected = async (ctx, ct) =>
