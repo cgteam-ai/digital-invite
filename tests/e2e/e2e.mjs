@@ -323,9 +323,18 @@ async function security() {
   const huge = await call('POST', `/api/public/invitations/${ctx.slug}/rsvp`, { body: { response: 'yes', partySize: 2000000000, guests: [] } });
   check('anonymous party of 2e9 rejected', huge.status === 400, `${huge.status}`);
   check('dashboard summary still loads', (await call('GET', '/api/client/dashboard/summary', { token: ctx.client })).status === 200);
+  // Guests on one carrier share an address: a wedding's rush of replies must get through…
+  IP = nextIp();
+  let rushOk = 0;
+  for (let i = 0; i < 60; i++) {
+    const r = await call('POST', `/api/public/invitations/${ctx.slug}/rsvp`, { body: { response: 'no', partySize: 0, contactName: 'Rush ' + i, guests: [] } });
+    if (r.status === 200 || r.status === 201) rushOk++;
+  }
+  check('60 replies in a rush from one shared address all accepted (old limit: 20)', rushOk === 60, `${rushOk}/60`);
+  // …but a script flooding replies is still stopped.
   IP = nextIp();
   limited = false;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 200; i++) {
     const r = await call('POST', `/api/public/invitations/${ctx.slug}/rsvp`, { body: { response: 'no', partySize: 0, contactName: 'Spam ' + i, guests: [] } });
     if (r.status === 429) { limited = true; break; }
   }
