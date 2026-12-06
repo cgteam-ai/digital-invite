@@ -22,15 +22,17 @@ public static class RateLimitPolicies
     public const string SeatingLookup = "seating-lookup";
 
     /// <summary>
-    /// Logins and password changes. A person mistypes a password a few times; a guessing
-    /// script needs thousands. 10 attempts per 5 minutes per IP stops the second without
-    /// bothering the first.
+    /// Sign-ins and password changes: a flood ceiling of 30 requests per 5 minutes per IP. Password
+    /// guessing itself is stopped by <see cref="LoginGuard"/>, which counts wrong passwords per
+    /// account and never counts a correct one, so real people sharing an address are not refused.
+    /// Sign-out is exempt.
     /// </summary>
     public const string Auth = "auth";
 
     /// <summary>
     /// Anonymous writes that cost us something per call: RSVP submissions (rows in the couple's
-    /// dashboard) — 20 a minute per IP, enough for a family sharing one Wi-Fi.
+    /// dashboard). A token bucket per IP (burst 100, 60 a minute): guests on one carrier share an
+    /// address, and a wedding replies in a rush right after the link is shared. See Program.cs.
     /// </summary>
     public const string PublicWrite = "public-write";
 

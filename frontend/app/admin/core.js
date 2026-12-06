@@ -190,8 +190,8 @@ function endServerSession() {
   fetch(API_BASE + '/api/auth/admin/logout', { method: 'POST', headers: { 'X-CSRF': '1' } }).catch(() => {});
 }
 
-function logout() {
-  if (dirty && !confirm('Discard unsaved changes and log out?')) return;
+async function logout() {
+  if (dirty && !await UI.confirm({ title: 'Log out?', message: 'Your unsaved changes will be lost.', ok: 'Discard and log out', danger: true })) return;
   endServerSession();
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(USER_KEY);

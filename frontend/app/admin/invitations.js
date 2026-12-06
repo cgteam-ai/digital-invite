@@ -35,7 +35,7 @@ function renderInvitationList() {
 }
 
 async function selectInvitation(id) {
-  if (dirty && currentId !== id && !confirm('Discard unsaved changes?')) return;
+  if (dirty && currentId !== id && !await UI.confirm({ title: 'Discard unsaved changes?', message: 'The edits you have not saved will be lost.', ok: 'Discard', danger: true })) return;
   currentId = id; dirty = false;
   renderInvitationList();
   try {
@@ -45,28 +45,26 @@ async function selectInvitation(id) {
 }
 
 async function newInvitation() {
-  if (dirty && !confirm('Discard unsaved changes?')) return;
+  if (dirty && !await UI.confirm({ title: 'Discard unsaved changes?', message: 'The edits you have not saved will be lost.', ok: 'Discard', danger: true })) return;
 
   if (!templates.length) await refreshTemplates();
   if (!templates.length) { toast('No templates available', 'error'); return; }
 
-  // pick a template
-  let tpl = templates[0];
+  // Template and title in one form.
   const active = templates.filter(t => t.isActive !== false);
   const pool = active.length ? active : templates;
-  if (pool.length > 1) {
-    const list = pool.map((t, i) => `${i + 1}. ${t.name}`).join('\n');
-    const pick = prompt(`Choose a template:\n${list}\n\nEnter a number (1-${pool.length}):`, '1');
-    if (pick === null) return;
-    const idx = parseInt(pick) - 1;
-    if (isNaN(idx) || idx < 0 || idx >= pool.length) { toast('Invalid template choice', 'error'); return; }
-    tpl = pool[idx];
-  } else {
-    tpl = pool[0];
-  }
-
-  const title = prompt('Title for this invitation (e.g. "Charbel & Marianne"):');
-  if (!title) return;
+  const v = await UI.form({
+    title: 'New invitation',
+    fields: [
+      { name: 'template', label: 'Template', value: pool[0].id,
+        options: pool.map(t => ({ value: t.id, label: t.eventType ? `${t.name} · ${t.eventType}` : t.name })) },
+      { name: 'title', label: 'Title', required: true, placeholder: 'e.g. Charbel & Marianne', maxLength: 200 }
+    ],
+    ok: 'Create invitation'
+  });
+  if (!v) return;
+  const tpl = pool.find(t => t.id === v.template) || pool[0];
+  const title = v.title;
   const slug = slugify(title);
   try {
     const data = clone(tpl.data);

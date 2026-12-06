@@ -70,8 +70,13 @@ function countSections(d) {
 async function newFromTemplate(id) {
   const tpl = templates.find(t => t.id === id);
   if (!tpl) return;
-  const title = prompt('Title for the new invitation:');
-  if (!title) return;
+  const v = await UI.form({
+    title: 'New invitation from ' + tpl.name,
+    fields: [{ name: 'title', label: 'Title', required: true, placeholder: 'e.g. Charbel & Marianne', maxLength: 200 }],
+    ok: 'Create invitation'
+  });
+  if (!v) return;
+  const title = v.title;
   try {
     const data = clone(tpl.data);
     data.title = title;
@@ -87,7 +92,7 @@ async function newFromTemplate(id) {
 }
 
 async function deleteTemplate(id) {
-  if (!confirm('Delete this template?')) return;
+  if (!await UI.confirm({ title: 'Delete this template?', message: 'This cannot be undone.', ok: 'Delete template', danger: true })) return;
   try { await api('DELETE', `/api/admin/templates/${id}`); refreshTemplates(); toast('Deleted', 'success'); }
   catch (e) { toast(e.message, 'error'); }
 }

@@ -457,7 +457,7 @@
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             if (btn) { btn.disabled = false; btn.textContent = original; }
-            return showError(form, err.error || `Submission failed (${res.status}). Please try again.`);
+            return showError(form, rsvpFailure(res.status, err));
           }
         } catch {
           if (btn) { btn.disabled = false; btn.textContent = original; }
@@ -474,6 +474,15 @@
       }
       document.dispatchEvent(new CustomEvent('rsvp:sent', { detail: { attending, form } }));
     });
+  }
+  /**
+   * What to tell a guest whose reply was not saved. 429 means many replies from the same network
+   * at once (a carrier's shared address): say so plainly instead of showing a status code. Used by
+   * the built-in form and by the designs that send replies with their own code.
+   */
+  function rsvpFailure(status, err) {
+    if (status === 429) return 'Lots of guests are replying from your network right now. Please wait a minute and send your reply again.';
+    return (err && err.error) || `Submission failed (${status}). Please try again.`;
   }
   function showError(form, msg) {
     const el = form.querySelector('[data-rsvp-error]');
@@ -536,6 +545,6 @@
     dateParts, eventInstant, fmtClock, fmtDate, mapHref, stepIcon,
     mergeDefaults, loadData, guestName, maxPeople,
     startCountdown, countdownCells, reveal, fitText, img, media, startBackgroundVideos,
-    contact, contactHtml, rsvpForm, rsvpNotes, boot
+    contact, contactHtml, rsvpForm, rsvpNotes, rsvpFailure, boot
   });
 })();

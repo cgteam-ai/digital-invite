@@ -78,7 +78,11 @@ function downloadSeatingQr() {
 }
 
 async function regenerateSeatingLink() {
-  if (!confirm('Regenerate the link?\n\nEvery printed copy of the current QR code stops working immediately.')) return;
+  if (!await UI.confirm({
+    title: 'Regenerate the link?',
+    message: 'Every printed copy of the current QR code stops working immediately.',
+    ok: 'Regenerate', danger: true
+  })) return;
   try {
     const res = await api('POST', '/api/client/seating/regenerate-link');
     seatPlan.seatingToken = res.seatingToken;
@@ -463,10 +467,18 @@ async function mapPickFile(file) {
   if (!MAP_TYPES.includes(file.type)) { toast('Please choose a JPG, PNG or WebP image', 'err'); return; }
   if (file.size > MAP_MAX_BYTES) { toast('That image is larger than 8 MB', 'err'); return; }
   if (mapState.imageUrl && mapState.markers.length
-      && !confirm('Replace the plan?\n\nThe table markers stay where they are, so check each one sits on its table in the new picture before saving.')) return;
+      && !await UI.confirm({
+        title: 'Replace the plan?',
+        message: 'The table markers stay where they are, so check each one sits on its table in the new picture before saving.',
+        ok: 'Replace plan'
+      })) return;
   // Markers can outlive their picture (deleted from Media), so ask before reusing them on a new one.
   const dropOld = !mapState.imageUrl && mapState.markers.length > 0
-      && !confirm('Keep the ' + mapState.markers.length + ' table position(s) from your earlier plan?\n\nOK keeps them (check each one in the new picture). Cancel starts with no tables placed.');
+      && !await UI.confirm({
+        title: 'Keep the table positions?',
+        message: 'You placed ' + mapState.markers.length + ' table(s) on your earlier plan. Keep them (and check each one in the new picture), or start with no tables placed.',
+        ok: 'Keep positions', cancel: 'Start fresh'
+      });
 
   const btn = document.getElementById('mapUploadBtn');
   btn.disabled = true;
@@ -496,8 +508,12 @@ async function mapPickFile(file) {
   }
 }
 
-function mapRemoveImage() {
-  if (!confirm('Remove the plan and all its table markers?\n\nGuests will see just their table number again once you save.')) return;
+async function mapRemoveImage() {
+  if (!await UI.confirm({
+    title: 'Remove the plan?',
+    message: 'The picture and all its table markers are removed. Guests will see just their table number again once you save.',
+    ok: 'Remove plan', danger: true
+  })) return;
   mapClosePop();
   mapArmed = null;
   mapState = { enabled: false, mediaId: null, imageUrl: null, markers: [] };

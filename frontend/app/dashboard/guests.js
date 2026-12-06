@@ -184,7 +184,11 @@ async function saveGuest(id) {
 
 async function deleteGuest(id) {
   const g = allGuests.find(x => x.id === id);
-  if (!confirm(`Delete guest "${g ? g.name : ''}"? Their invitation link will stop working.`)) return;
+  if (!await UI.confirm({
+    title: 'Delete guest?',
+    message: `${g ? g.name : 'This guest'} will be removed and their invitation link will stop working.`,
+    ok: 'Delete guest', danger: true
+  })) return;
   try {
     await api('DELETE', `/api/client/guests/${id}`);
     allGuests = allGuests.filter(x => x.id !== id);
@@ -194,7 +198,11 @@ async function deleteGuest(id) {
 }
 
 async function regenGuestLink(id) {
-  if (!confirm('Generate a new link for this guest? The previously shared link will stop working.')) return;
+  if (!await UI.confirm({
+    title: 'Generate a new link?',
+    message: 'The link you already shared with this guest will stop working.',
+    ok: 'Generate new link'
+  })) return;
   try {
     const updated = await api('POST', `/api/client/guests/${id}/regenerate-link`);
     const i = allGuests.findIndex(g => g.id === id);
@@ -205,12 +213,20 @@ async function regenGuestLink(id) {
 }
 
 async function addGuestPrompt() {
-  const name = prompt('Guest name:');
-  if (!name || !name.trim()) return;
-  const max = parseInt(prompt('Maximum allowed attendees:', '2'));
-  if (!max || max < 1) return toast('Max attendees must be a number of at least 1', 'error');
+  // The per-guest allowance can never exceed the invitation's own cap (the server enforces it too).
+  const cap = invMaxAttendees > 0 ? invMaxAttendees : 50;
+  const v = await UI.form({
+    title: 'Add a guest',
+    message: 'They get their own invitation link, greeting them by name.',
+    fields: [
+      { name: 'name', label: 'Guest name', required: true, placeholder: 'e.g. Maya & Karim Haddad', maxLength: 200 },
+      { name: 'max', label: 'Maximum attendees', type: 'number', min: 1, max: cap, value: String(Math.min(2, cap)), required: true }
+    ],
+    ok: 'Add guest'
+  });
+  if (!v) return;
   try {
-    const created = await api('POST', '/api/client/guests', { name: name.trim(), maxAttendees: max });
+    const created = await api('POST', '/api/client/guests', { name: v.name, maxAttendees: v.max });
     allGuests.push(created);
     renderGuestList();
     toast('Guest added', 'success');

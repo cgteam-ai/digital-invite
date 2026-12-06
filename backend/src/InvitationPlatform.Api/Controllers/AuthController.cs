@@ -39,6 +39,24 @@ public class AuthController(AppDbContext db, JwtTokenService jwt) : ControllerBa
 
     private AuditLogger? Audit => HttpContext?.RequestServices?.GetService<AuditLogger>();
 
+    private LoginGuard? Guard => HttpContext?.RequestServices?.GetService<LoginGuard>();
+    private string? CallerIp => HttpContext?.Connection.RemoteIpAddress?.ToString();
+
+    /// <summary>
+    /// The refusal for a sign-in paused by <see cref="LoginGuard"/>. Checked BEFORE the password,
+    /// so a paused guesser learns nothing more, however many attempts they send.
+    /// </summary>
+    private IActionResult? Paused(string account)
+    {
+        if (Guard?.RetryAfter(account, CallerIp) is not { } wait) return null;
+        var minutes = Math.Max(1, (int)Math.Ceiling(wait.TotalMinutes));
+        Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString();
+        return StatusCode(StatusCodes.Status429TooManyRequests, new
+        {
+            error = $"Too many wrong passwords. Please wait {minutes} minute{(minutes == 1 ? "" : "s")} and try again."
+        });
+    }
+
     private string AdminToken(AdminAccount a) =>
         jwt.CreateToken(a.Id, a.Email, a.IsSuperAdmin ? "SuperAdmin" : "Admin", a.FullName, passwordHash: a.PasswordHash);
 
@@ -65,11 +83,14 @@ public class AuthController(AppDbContext db, JwtTokenService jwt) : ControllerBa
         // Emails are compared case-insensitively and trimmed — the same rule the change-email
         // endpoint and the seeder use — so "Admin@x.com " and "admin@x.com" are one account.
         var email = ContactHelper.NormalizeEmail(req.Email) ?? "";
+        var account = "admin:" + email;
+        if (Paused(account) is { } paused) return paused;
         var admin = await db.AdminAccounts
             .FirstOrDefaultAsync(a => a.Email.ToLower() == email && a.IsActive);
 
         if (!BCrypt.Net.BCrypt.Verify(req.Password ?? "", admin?.PasswordHash ?? DummyHash) || admin is null)
         {
+            Guard?.RecordFailure(account, CallerIp);
             // Failed team sign-ins are worth seeing (someone trying the admin panel). The address
             // typed is kept, truncated; the password never is.
             if (Audit is { } audit)
@@ -80,6 +101,7 @@ public class AuthController(AppDbContext db, JwtTokenService jwt) : ControllerBa
             return Unauthorized(new { error = "Invalid credentials" });
         }
 
+        Guard?.RecordSuccess(account, CallerIp);
         Audit?.Add("admin.login", "admin", admin.Id, adminId: admin.Id);
         admin.LastLoginAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
@@ -98,20 +120,31 @@ public class AuthController(AppDbContext db, JwtTokenService jwt) : ControllerBa
         // look up the matching account. (LoginRequest.Email carries whatever the user typed.)
         var identifier = req.Email?.Trim() ?? "";
         ClientAccount? client;
+        // Counted under the normalised form, so "+961 81 727 597" and "+96181727597" (or two
+        // spellings of one email) share one count rather than doubling the guesses allowed.
+        string account;
         if (ContactHelper.LooksLikeEmail(identifier))
         {
             var email = ContactHelper.NormalizeEmail(identifier);
+            account = "client:" + email;
+            if (Paused(account) is { } paused) return paused;
             client = await db.ClientAccounts.FirstOrDefaultAsync(c => c.Email == email && c.IsActive);
         }
         else
         {
             var phone = ContactHelper.NormalizePhone(identifier);
+            account = "client:" + (phone ?? identifier.ToLowerInvariant());
+            if (Paused(account) is { } paused) return paused;
             client = phone is null ? null
                 : await db.ClientAccounts.FirstOrDefaultAsync(c => c.Phone == phone && c.IsActive);
         }
 
         if (!BCrypt.Net.BCrypt.Verify(req.Password ?? "", client?.PasswordHash ?? DummyHash) || client is null)
+        {
+            Guard?.RecordFailure(account, CallerIp);
             return Unauthorized(new { error = "Invalid credentials" });
+        }
+        Guard?.RecordSuccess(account, CallerIp);
 
         client.LastLoginAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
@@ -122,10 +155,12 @@ public class AuthController(AppDbContext db, JwtTokenService jwt) : ControllerBa
     /// <summary>Ends the browser session. Anonymous, so it works even after the token expired.</summary>
     [HttpPost("admin/logout")]
     [AllowAnonymous]
+    [DisableRateLimiting]   // signing out costs nothing and must never use up sign-in attempts
     public IActionResult AdminLogout() { AuthCookies.Clear(Response, AuthCookies.Admin); return Ok(new { ok = true }); }
 
     [HttpPost("client/logout")]
     [AllowAnonymous]
+    [DisableRateLimiting]
     public IActionResult ClientLogout() { AuthCookies.Clear(Response, AuthCookies.Client); return Ok(new { ok = true }); }
 
     // ── Passwords ────────────────────────────────────────────

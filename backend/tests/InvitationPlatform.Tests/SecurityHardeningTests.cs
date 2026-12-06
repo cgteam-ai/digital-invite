@@ -406,6 +406,57 @@ public class SecurityHardeningTests
         Assert.Equal(429, blocked.StatusCode);
     }
 
+    [Fact]
+    public void Login_guard_pauses_one_account_on_one_network_without_locking_out_the_owner()
+    {
+        var clock = new ManualClock();
+        var guard = new LoginGuard(clock);
+        for (var i = 0; i < LoginGuard.MaxPerAccountAndIp; i++) guard.RecordFailure("client:+96181727597", "10.0.0.1");
+        Assert.NotNull(guard.RetryAfter("client:+96181727597", "10.0.0.1"));   // the guesser is paused
+        Assert.Null(guard.RetryAfter("client:+96181727597", "10.0.0.2"));      // the owner elsewhere is not
+        Assert.Null(guard.RetryAfter("client:someone-else@x.test", "10.0.0.1")); // neither is a neighbour
+
+        clock.Now += LoginGuard.Window;
+        Assert.Null(guard.RetryAfter("client:+96181727597", "10.0.0.1"));      // the window has passed
+    }
+
+    [Fact]
+    public void Login_guard_catches_guessing_spread_over_many_addresses_and_many_accounts()
+    {
+        var guard = new LoginGuard(new ManualClock());
+        for (var i = 0; i < LoginGuard.MaxPerAccount; i++) guard.RecordFailure("admin:boss@x.test", $"10.0.{i / 250}.{i % 250}");
+        Assert.NotNull(guard.RetryAfter("admin:boss@x.test", "10.9.9.9"));
+
+        for (var i = 0; i < LoginGuard.MaxPerIp; i++) guard.RecordFailure($"client:c{i}@x.test", "10.5.5.5");
+        Assert.NotNull(guard.RetryAfter("client:fresh@x.test", "10.5.5.5"));
+    }
+
+    [Fact]
+    public async Task Correct_sign_ins_from_one_shared_address_are_never_refused_but_guessing_is()
+    {
+        using var db = TestSupport.NewDb();
+        TestSupport.SeedAdmin(db, "boss@example.com", "Str0ngPass!", isSuperAdmin: true);
+        var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection()
+            .AddSingleton(new LoginGuard()).BuildServiceProvider();
+        AuthController Auth()
+        {
+            var c = TestSupport.NewAuthController(db);
+            c.ControllerContext = new ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext { RequestServices = services } };
+            c.HttpContext.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("10.1.1.1");
+            return c;
+        }
+
+        // A carrier address shared by many people, all typing their password correctly.
+        for (var i = 0; i < 60; i++)
+            Assert.IsType<OkObjectResult>(await Auth().AdminLogin(new LoginRequest("boss@example.com", "Str0ngPass!")));
+
+        for (var i = 0; i < LoginGuard.MaxPerAccountAndIp; i++)
+            Assert.IsType<UnauthorizedObjectResult>(await Auth().AdminLogin(new LoginRequest("boss@example.com", "guess" + i)));
+        // Paused before the password is even checked: the right one is refused too, from here.
+        var paused = Assert.IsType<ObjectResult>(await Auth().AdminLogin(new LoginRequest("boss@example.com", "Str0ngPass!")));
+        Assert.Equal(429, paused.StatusCode);
+    }
+
     // ── Slugs ───────────────────────────────────────────────
 
     [Theory]
